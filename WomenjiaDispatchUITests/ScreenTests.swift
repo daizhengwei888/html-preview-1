@@ -134,39 +134,65 @@ final class ScreenTests: XCTestCase {
     func testStory() throws {
         try XCTSkipUnless(ProcessInfo.processInfo.environment["STORY"] == "1", "只在录像时跑")
         func pause(_ seconds: TimeInterval) { Thread.sleep(forTimeInterval: seconds) }
+        func button(_ start: String) -> XCUIElement {
+            app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", start)).firstMatch
+        }
+
+        // 先把几级地图都看一遍，地图图块存下来，正式录时就不用等网络
+        open()
+        XCTAssertTrue(app.buttons["金华市"].waitForExistence(timeout: 20))
+        for stop in ["金华市", "婺城区", "市区", "看全部单"] {
+            app.buttons[stop].tap()
+            pause(7)
+        }
+
         open()
         XCTAssertTrue(app.buttons["派人"].firstMatch.waitForExistence(timeout: 15))
-        pause(6)
-        app.buttons["派人"].firstMatch.tap()
-        pause(1)
-        app.staticTexts["最合适"].firstMatch.tap()
-        pause(0.4)
-        app.buttons.matching(NSPredicate(format: "label BEGINSWITH '派给'")).firstMatch.tap()
-        pause(1)
-        app.buttons.matching(NSPredicate(format: "label BEGINSWITH '复制给'")).firstMatch.tap()
-        pause(1)
-        app.buttons["好了"].tap()
-        pause(0.5)
-        app.staticTexts["金华站"].firstMatch.tap()
-        pause(1)
-        app.buttons["做完了"].firstMatch.tap()
-        pause(1)
-        app.buttons["收到了"].tap()
-        pause(0.5)
-        app.buttons["微信"].firstMatch.tap()
-        pause(1)
-        app.staticTexts["李阿姨"].firstMatch.tap()
-        pause(1.5)
-        app.buttons["看全部"].tap()
-        pause(0.8)
-        app.buttons["金华市"].tap()
-        pause(1.2)
-        app.buttons["婺城区"].tap()
-        pause(1.2)
+        pause(5)
+
+        // 说一句话加单，再说两声“好”
         app.buttons["打开麦克风"].tap()
         pause(6)
         app.buttons["好"].firstMatch.tap()
         pause(2.5)
+        app.buttons["好"].firstMatch.tap()
+        pause(2.5)
+
+        // 回到今天，把没派人的那张派掉
+        button("今天，").tap()
+        pause(1.2)
+        app.buttons["派人"].firstMatch.tap()
+        pause(1.2)
+        app.staticTexts["最合适"].firstMatch.tap()
+        pause(0.6)
+        button("派给").tap()
+        pause(1.5)
+        button("复制给").tap()
+        pause(1.2)
+        app.buttons["好了"].tap()
+        pause(1)
+
+        // 做完、收钱
+        app.staticTexts["金华站"].firstMatch.tap()
+        pause(1.5)
+        app.buttons["做完了"].firstMatch.tap()
+        pause(1.2)
+        app.buttons["收到了"].tap()
+        pause(1)
+        app.buttons["微信"].firstMatch.tap()
+        pause(2)
+
+        // 看一个人的路线，再一级级看地图
+        app.staticTexts["李阿姨"].firstMatch.tap()
+        pause(2)
+        app.buttons["看全部"].tap()
+        pause(1.2)
+        app.buttons["金华市"].tap()
+        pause(2)
+        app.buttons["婺城区"].tap()
+        pause(1.5)
+        app.buttons["看全部单"].tap()
+        pause(3)
     }
 
     /// 来回翻日子、开合单子，看有没有掉帧
