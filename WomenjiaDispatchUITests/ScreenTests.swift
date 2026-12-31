@@ -56,6 +56,18 @@ final class ScreenTests: XCTestCase {
         keep("22 标准字", after: 5)
     }
 
+    /// 晚上 iPad 会自动变深色，字也要看得清
+    func testDark() {
+        XCUIDevice.shared.appearance = .dark
+        open("展开")
+        keep("24 深色", after: 6)
+        open("回答")
+        keep("25 深色 回答", after: 9)
+        open("派人")
+        keep("26 深色 派人", after: 5)
+        XCUIDevice.shared.appearance = .light
+    }
+
     func testPortrait() {
         XCUIDevice.shared.orientation = .portrait
         open()

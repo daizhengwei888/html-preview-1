@@ -47,12 +47,21 @@ jobs:
           xcodebuild build-for-testing -project WomenjiaDispatch.xcodeproj -scheme WomenjiaDispatch \
             -destination "platform=iOS Simulator,id=$DEVICE" -derivedDataPath build $FLAGS > build.log 2>&1 \
             || { grep -E "error:" build.log | sort -u | head -50; exit 1; }
+      - name: 模拟器设成中文、国内时间，等它完全开好
+        run: |
+          sudo systemsetup -settimezone Asia/Shanghai > /dev/null 2>&1 || true
+          date
+          xcrun simctl bootstatus "$DEVICE" -b > /dev/null
+          xcrun simctl spawn "$DEVICE" defaults write -g AppleLanguages -array zh-Hans-CN en
+          xcrun simctl spawn "$DEVICE" defaults write -g AppleLocale -string zh_CN
+          xcrun simctl shutdown "$DEVICE"
+          xcrun simctl bootstatus "$DEVICE" -b | tail -1
       - name: 点一遍、截图
         run: |
           xcodebuild test-without-building -project WomenjiaDispatch.xcodeproj -scheme WomenjiaDispatch \
             -destination "platform=iOS Simulator,id=$DEVICE" -derivedDataPath build \
             -only-testing:WomenjiaDispatchUITests -resultBundlePath screens.xcresult > screens.log 2>&1 && ok=1 || ok=0
-          grep -E "Test Case.*(passed|failed)|error:|measured|Executed" screens.log | sed "s|$PWD/||" | cut -c1-300 | head -60
+          grep -E "Test Case.*(passed|failed)|error:|measured|Executed" screens.log | sed "s|$PWD/||g" | cut -c1-700 | head -60
           [ "$ok" = 1 ]
       - name: 录一段像
         if: always()

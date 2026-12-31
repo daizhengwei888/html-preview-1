@@ -174,36 +174,46 @@ struct PaySheet: View {
     @Environment(AppModel.self) private var app
     @Environment(\.dismiss) private var dismiss
 
-    private let ways = [("微信", "message.fill"), ("支付宝", "qrcode"), ("现金", "banknote.fill"), ("银行转账", "building.columns.fill")]
+    private let ways = [
+        (name: "微信", icon: "message.fill"), (name: "现金", icon: "banknote.fill"),
+        (name: "支付宝", icon: "qrcode"), (name: "银行转账", icon: "building.columns.fill"),
+    ]
 
     var body: some View {
         if let order = app.store.order(orderID) {
             VStack(spacing: 0) {
                 SheetTitle(title: "收到 \(Fmt.number(order.price ?? 0)) 元", detail: "\(order.customerName) \(order.serviceName)，怎么给的？")
-                LazyVGrid(columns: [GridItem(.flexible(), spacing: 14), GridItem(.flexible(), spacing: 14)], spacing: 14) {
-                    ForEach(ways, id: \.0) { way in
-                        Button {
-                            app.store.pay(order.id, by: way.0)
-                            dismiss()
-                            app.ui.say("\(way.0)收到 \(Fmt.number(order.price ?? 0)) 元，记好了", undo: true)
-                        } label: {
-                            VStack(spacing: 12) {
-                                Image(systemName: way.1).font(.largeTitle)
-                                Text(verbatim: way.0).font(.title3.weight(.semibold))
-                            }
-                            .foregroundStyle(Theme.blue)
-                            .frame(maxWidth: .infinity, minHeight: 130)
-                            .background(Theme.slip, in: .rect(cornerRadius: 20))
-                            .contentShape(.rect)
+                // 四个按钮把整张纸铺满，闭着眼也点得中
+                Grid(horizontalSpacing: 14, verticalSpacing: 14) {
+                    ForEach([0, 2], id: \.self) { first in
+                        GridRow {
+                            button(ways[first], order)
+                            button(ways[first + 1], order)
                         }
-                        .buttonStyle(PressStyle())
                     }
                 }
                 .padding(20)
-                Spacer(minLength: 0)
             }
             .background(Theme.paper)
         }
+    }
+
+    private func button(_ way: (name: String, icon: String), _ order: Order) -> some View {
+        Button {
+            app.store.pay(order.id, by: way.name)
+            dismiss()
+            app.ui.say("\(way.name)收到 \(Fmt.number(order.price ?? 0)) 元，记好了", undo: true)
+        } label: {
+            VStack(spacing: 14) {
+                Image(systemName: way.icon).font(.system(size: 50))
+                Text(verbatim: way.name).font(.title2.weight(.semibold))
+            }
+            .foregroundStyle(Theme.blue)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(Theme.slip, in: .rect(cornerRadius: 20))
+            .contentShape(.rect)
+        }
+        .buttonStyle(PressStyle())
     }
 }
 

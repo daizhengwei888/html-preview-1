@@ -10,7 +10,7 @@ struct Pin: Identifiable {
 
 struct MapPane: View {
     @Environment(AppModel.self) private var app
-    private static let covered = EdgeInsets(top: 110, leading: 130, bottom: 170, trailing: 100)
+    private static let covered = EdgeInsets(top: 110, leading: 130, bottom: 188, trailing: 100)
 
     var body: some View {
         @Bindable var ui = app.ui

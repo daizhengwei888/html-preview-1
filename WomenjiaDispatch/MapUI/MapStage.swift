@@ -58,6 +58,7 @@ private struct StaffStrip: View {
                 .padding(8)
             }
             .scrollIndicators(.hidden)
+            .fadesWhenMore()
             .clipShape(.rect(cornerRadius: 36))
             .floatingPanel(36)
         }

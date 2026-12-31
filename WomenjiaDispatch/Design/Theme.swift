@@ -110,7 +110,36 @@ struct Perforation: Shape {
     }
 }
 
+/// 横着滑的一排：哪边还有东西，哪边就淡出去，看得出能接着滑
+private struct FadesWhenMore: ViewModifier {
+    @State private var more = [false, false]
+
+    func body(content: Content) -> some View {
+        content
+            .onScrollGeometryChange(for: [Bool].self) { geo in
+                let left = geo.contentOffset.x
+                return [left > 4, left + geo.containerSize.width < geo.contentSize.width - 4]
+            } action: { _, now in
+                withAnimation(Motion.tap) { more = now }
+            }
+            .mask {
+                HStack(spacing: 0) {
+                    edge(isFaded: more[0], from: .leading, to: .trailing)
+                    Color.black
+                    edge(isFaded: more[1], from: .trailing, to: .leading)
+                }
+            }
+    }
+
+    private func edge(isFaded: Bool, from: UnitPoint, to: UnitPoint) -> some View {
+        LinearGradient(colors: [.black.opacity(isFaded ? 0 : 1), .black], startPoint: from, endPoint: to)
+            .frame(width: 56)
+    }
+}
+
 extension View {
+    func fadesWhenMore() -> some View { modifier(FadesWhenMore()) }
+
     /// 浮在地图上的玻璃面板。全 App 只在这里用到玻璃效果
     func floatingPanel(_ radius: CGFloat = 22) -> some View {
         // 掺一点白，压在花花绿绿的地图上字也清楚

@@ -136,7 +136,8 @@ private struct WeekStrip: View {
             }
             .lineLimit(1)
             .foregroundStyle(isPicked ? Color.white : Theme.ink)
-            .frame(maxWidth: .infinity, minHeight: 70)
+            .padding(.vertical, 7)
+            .frame(maxWidth: .infinity)
             .background {
                 if isPicked {
                     RoundedRectangle(cornerRadius: 16, style: .continuous)
@@ -156,6 +157,7 @@ private struct WeekStrip: View {
 private struct SlipList: View {
     @Environment(AppModel.self) private var app
     @State private var showsClosed = false
+    private static let top = "最上面"
 
     var body: some View {
         ScrollViewReader { reader in
@@ -176,6 +178,11 @@ private struct SlipList: View {
                     withAnimation(Motion.paper) { reader.scrollTo(id, anchor: .top) }
                 }
             }
+            .onChange(of: app.ui.stampedOrderID) { _, id in
+                // 盖了章的单子收走以后，回到最上面，下一件要处理的事就在那儿
+                guard id == nil, app.ui.selectedOrderID == nil else { return }
+                withAnimation(Motion.paper) { reader.scrollTo(Self.top, anchor: .top) }
+            }
         }
         .frame(maxHeight: .infinity)
         .clipped()
@@ -183,7 +190,7 @@ private struct SlipList: View {
 
     private var slips: some View {
         VStack(alignment: .leading, spacing: 6) {
-            notices
+            VStack(alignment: .leading, spacing: 6) { notices }.id(Self.top)
             if let person = focused { focusBar(person) }
             if open.isEmpty && closed.isEmpty { EmptyDay() }
             ForEach(open) { order in
