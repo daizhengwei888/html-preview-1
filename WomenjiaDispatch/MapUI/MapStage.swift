@@ -10,7 +10,7 @@ struct MapStage: View {
             MapPane()
                 .ignoresSafeArea()
 
-            VStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 12) {
                 StaffStrip()
                 HStack(alignment: .top) {
                     if !isBusy {
@@ -22,6 +22,12 @@ struct MapStage: View {
                     }
                 }
                 Spacer(minLength: 0)
+            }
+            .padding(14)
+            .ignoresSafeArea(.keyboard)
+
+            VStack {
+                Spacer(minLength: 0)
                 if app.ui.pickingOrderID == nil {
                     VoiceDock()
                         .transition(.move(edge: .bottom).combined(with: .opacity))
@@ -32,8 +38,10 @@ struct MapStage: View {
         .animation(Motion.paper, value: isBusy)
     }
 
-    /// 打字或点位置时，两边的按钮先让开
-    private var isBusy: Bool { app.ui.isTyping || app.ui.pickingOrderID != nil }
+    /// 打字、点位置、有事要老板点头时，两边的按钮先让开
+    private var isBusy: Bool {
+        app.ui.isTyping || app.ui.pickingOrderID != nil || !app.agent.pending.isEmpty
+    }
 }
 
 /// 员工现在在哪：按派单时间推算。点谁就只看谁的单，地图上连出他今天跑的路线

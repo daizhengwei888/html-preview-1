@@ -83,9 +83,9 @@ final class Voice {
                 return
             }
             do {
-                let events = try await listener.start(words: words) { [weak self] message in
-                    Task { @MainActor [weak self] in
-                        guard let self, self.session == mine, self.isOn else { return }
+                let events = try await listener.start(words: words) { message in
+                    Task { @MainActor in
+                        guard self.session == mine, self.isOn else { return }
                         self.phase = .preparing(message)
                     }
                 }

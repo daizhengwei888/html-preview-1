@@ -17,6 +17,7 @@ struct MainView: View {
                         .frame(width: 1)
                         .ignoresSafeArea()
                     MapStage()
+                        .overlay(alignment: .top) { ToastView().padding(.top, 104) }
                 }
             } else {
                 // 竖着拿、或者分屏变窄时，单子和地图轮流看
@@ -34,10 +35,10 @@ struct MainView: View {
                             .transition(.opacity)
                     }
                 }
+                .overlay(alignment: .top) { ToastView().padding(.top, 72) }
             }
         }
         .background(Theme.paper.ignoresSafeArea())
-        .overlay(alignment: .top) { ToastView() }
         .sheet(item: $ui.sheet) { sheet in
             SheetContent(sheet: sheet)
                 .presentationSizing(.page)
@@ -133,7 +134,6 @@ private struct ToastView: View {
             .padding(10)
             .solidPanel(26)
             .padding(.horizontal, 20)
-            .padding(.top, 10)
             .id(toast.id)
             .transition(.move(edge: .top).combined(with: .opacity))
             .task(id: toast.id) {

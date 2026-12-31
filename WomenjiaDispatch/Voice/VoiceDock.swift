@@ -8,11 +8,7 @@ struct VoiceDock: View {
 
     var body: some View {
         VStack(spacing: 12) {
-            if !app.agent.pending.isEmpty {
-                Confirmations()
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
-            }
-            SpeechCard()
+            TalkCard()
             if app.ui.isTyping {
                 TypingBar()
                     .transition(.opacity)
@@ -21,7 +17,6 @@ struct VoiceDock: View {
             }
         }
         .frame(maxWidth: 640)
-        .animation(Motion.paper, value: app.agent.pending.map(\.id))
         .animation(Motion.paper, value: app.ui.isTyping)
     }
 
@@ -157,9 +152,10 @@ private struct SoundRings: View {
     }
 }
 
-// MARK: 听到的和回答的
+// MARK: 听到的、回答的、要点头的
 
-private struct SpeechCard: View {
+/// 三样合在一张卡上：上面是话，下面是“好”和“不要”
+private struct TalkCard: View {
     @Environment(AppModel.self) private var app
     /// 最后一句放久了就收起来，把地图让出来
     @State private var isOld = true
@@ -175,31 +171,28 @@ private struct SpeechCard: View {
     ]
 
     var body: some View {
+        let steps = Array(app.agent.pending.prefix(3))
         VStack(spacing: 0) {
-            if let words {
-                HStack(alignment: .center, spacing: 14) {
-                    if app.agent.isBusy { ThinkingDots() }
-                    Text(verbatim: words.text)
-                        .font(words.isBig ? .title2.weight(.semibold) : .title3.weight(.medium))
-                        .foregroundStyle(words.ink)
-                        .multilineTextAlignment(.leading)
-                        .lineLimit(6)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    if words.isReply {
-                        Button { app.reader.speak(words.text) } label: {
-                            LabeledIcon(icon: "speaker.wave.2.fill", title: "再念")
-                        }
-                        .buttonStyle(PressStyle())
+            if words != nil || !steps.isEmpty {
+                VStack(alignment: .leading, spacing: 14) {
+                    if let words { line(words) }
+                    ForEach(steps) { step in
+                        // 刚刚的回答里已经问过了，就不用把题目再写一遍
+                        question(step, isAsked: steps.count == 1 && words?.isReply == true)
+                    }
+                    if steps.count > 1 {
+                        BigButton(title: "这 \(steps.count) 件都可以", look: .soft) { app.agent.confirm(steps) }
                     }
                 }
                 .padding(.horizontal, 20)
-                .padding(.vertical, 14)
-                .solidPanel(24)
+                .padding(.vertical, 16)
+                .solidPanel(26)
                 .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
         .animation(Motion.paper, value: words == nil)
         .animation(Motion.paper, value: app.agent.isBusy)
+        .animation(Motion.paper, value: steps.map(\.id))
         .onChange(of: app.voice.isOn) { _, isOn in
             if isOn { example = (example + 1) % examples.count }
         }
@@ -210,6 +203,8 @@ private struct SpeechCard: View {
             if !Task.isCancelled { isOld = true }
         }
     }
+
+    // MARK: 话
 
     private struct Words: Equatable {
         let text: String
@@ -233,8 +228,56 @@ private struct SpeechCard: View {
         if !isOld, let line = app.agent.lines.last, line.speaker == .agent {
             return Words(text: line.text, isReply: true)
         }
-        if app.voice.phase == .listening { return Words(text: examples[example], ink: Theme.soft) }
+        if app.voice.phase == .listening, app.agent.pending.isEmpty {
+            return Words(text: examples[example], ink: Theme.soft)
+        }
         return nil
+    }
+
+    private func line(_ words: Words) -> some View {
+        HStack(alignment: .center, spacing: 14) {
+            if app.agent.isBusy { ThinkingDots() }
+            Text(verbatim: words.text)
+                .font(words.isBig ? .title2.weight(.semibold) : .title3.weight(.medium))
+                .foregroundStyle(words.ink)
+                .multilineTextAlignment(.leading)
+                .lineLimit(6)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            if words.isReply {
+                Button { app.reader.speak(words.text) } label: {
+                    LabeledIcon(icon: "speaker.wave.2.fill", title: "再念")
+                }
+                .buttonStyle(PressStyle())
+            }
+        }
+    }
+
+    // MARK: 要点头的事
+
+    private func question(_ step: PendingStep, isAsked: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: 5) {
+                if !isAsked {
+                    Text(verbatim: step.title + "？")
+                        .font(.title2.weight(.bold))
+                        .foregroundStyle(step.isRisky ? Theme.redText : Theme.ink)
+                    if !step.warning.isEmpty {
+                        Label { Text(verbatim: step.warning) } icon: { Image(systemName: "exclamationmark.triangle.fill") }
+                            .font(.body.weight(.semibold))
+                            .foregroundStyle(Theme.redText)
+                    }
+                }
+                Text(verbatim: step.detail)
+                    .font(.body)
+                    .foregroundStyle(Theme.soft)
+            }
+            HStack(spacing: 12) {
+                BigButton(title: "不要", look: .soft) { app.agent.reject(step) }
+                BigButton(title: step.isRisky ? "确定" : "好", icon: "checkmark", look: step.isRisky ? .danger : .main) {
+                    app.agent.confirm([step])
+                }
+            }
+        }
     }
 }
 
@@ -254,46 +297,6 @@ private struct ThinkingDots: View {
             }
         }
         .accessibilityLabel("正在想")
-    }
-}
-
-// MARK: 要点头的事
-
-private struct Confirmations: View {
-    @Environment(AppModel.self) private var app
-
-    var body: some View {
-        let shown = Array(app.agent.pending.prefix(3))
-        VStack(alignment: .leading, spacing: 16) {
-            ForEach(shown) { step in
-                VStack(alignment: .leading, spacing: 12) {
-                    VStack(alignment: .leading, spacing: 5) {
-                        Text(verbatim: step.title + "？")
-                            .font(.title2.weight(.bold))
-                            .foregroundStyle(step.isRisky ? Theme.redText : Theme.ink)
-                        Text(verbatim: step.detail)
-                            .font(.body)
-                            .foregroundStyle(Theme.soft)
-                        if !step.warning.isEmpty {
-                            Label { Text(verbatim: step.warning) } icon: { Image(systemName: "exclamationmark.triangle.fill") }
-                                .font(.body.weight(.semibold))
-                                .foregroundStyle(Theme.redText)
-                        }
-                    }
-                    HStack(spacing: 12) {
-                        BigButton(title: "不要", look: .soft) { app.agent.reject(step) }
-                        BigButton(title: step.isRisky ? "确定" : "好", icon: "checkmark", look: step.isRisky ? .danger : .main) {
-                            app.agent.confirm([step])
-                        }
-                    }
-                }
-            }
-            if shown.count > 1 {
-                BigButton(title: "这 \(shown.count) 件都可以", look: .soft) { app.agent.confirm(shown) }
-            }
-        }
-        .padding(18)
-        .solidPanel(26)
     }
 }
 

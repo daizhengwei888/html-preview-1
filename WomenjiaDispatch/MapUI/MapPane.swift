@@ -10,6 +10,7 @@ struct Pin: Identifiable {
 
 struct MapPane: View {
     @Environment(AppModel.self) private var app
+    private static let covered = EdgeInsets(top: 110, leading: 130, bottom: 170, trailing: 100)
 
     var body: some View {
         @Bindable var ui = app.ui
@@ -41,6 +42,8 @@ struct MapPane: View {
                 }
                 .mapStyle(style)
                 .mapControls { }
+                // 上下左右都浮着东西，让地图把要看的地方摆在露出来的那一块中间
+                .safeAreaPadding(app.ui.pickingOrderID == nil ? Self.covered : EdgeInsets())
                 .onMapCameraChange(frequency: .onEnd) { context in
                     app.ui.visible = context.region
                     let stop = MapStop(span: context.region.span.latitudeDelta)
