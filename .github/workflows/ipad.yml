@@ -3,66 +3,62 @@ on:
   push:
     branches: [ipad-dispatch, ipad-build]
 permissions:
-  contents: read
+  contents: write
 concurrency:
   group: ipad-app
   cancel-in-progress: true
+env:
+  FLAGS: CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO
 jobs:
-  app:
+  check:
+    name: 编译和测试
     runs-on: xcode-27
-    timeout-minutes: 45
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-      - name: 选一台 iPad 模拟器
-        run: |
-          xcodebuild -version
-          xcrun simctl list runtimes | tail -5
-          xcrun simctl list devices available -j | python3 -c "
-          import json,sys
-          found=[]
-          for runtime,devices in json.load(sys.stdin)['devices'].items():
-              if 'iOS' not in runtime: continue
-              found+=[(('11-inch' in d['name'])+('Pro' in d['name']), runtime, d['name'], d['udid']) for d in devices if 'iPad' in d['name']]
-          found.sort()
-          print(found[-1], file=sys.stderr)
-          print('DEVICE='+found[-1][3])
-          " >> "$GITHUB_ENV"
+      - run: python3 .github/pick_ipad.py >> "$GITHUB_ENV"
       - name: 编译
         run: |
           xcodebuild build-for-testing -project WomenjiaDispatch.xcodeproj -scheme WomenjiaDispatch \
-            -destination "platform=iOS Simulator,id=$DEVICE" -derivedDataPath build \
-            CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO > build.log 2>&1 \
-            && echo "编译通过" || { grep -E "error:|error :" build.log | sort -u | head -150; tail -15 build.log; exit 1; }
+            -destination "platform=iOS Simulator,id=$DEVICE" -derivedDataPath build $FLAGS > build.log 2>&1 \
+            && echo "编译通过" || { grep -E "error:" build.log | sort -u | head -150; tail -15 build.log; exit 1; }
           grep -E "warning:" build.log | grep -v "appintents" | sort -u | sed "s|$PWD/||" | head -80 || true
-      - name: 正式版也编译一遍
-        run: |
-          xcodebuild -project WomenjiaDispatch.xcodeproj -target WomenjiaDispatch -sdk iphoneos -configuration Release \
-            CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO SYMROOT="$PWD/release" build > release.log 2>&1 \
-            && echo "正式版编译通过" || { grep -E "error:" release.log | sort -u | head -60; exit 1; }
       - name: 跑测试
         run: |
           xcodebuild test-without-building -project WomenjiaDispatch.xcodeproj -scheme WomenjiaDispatch \
             -destination "platform=iOS Simulator,id=$DEVICE" -derivedDataPath build \
-            -only-testing:WomenjiaDispatchTests -resultBundlePath unit.xcresult > unit.log 2>&1 && ok=1 || ok=0
+            -only-testing:WomenjiaDispatchTests > unit.log 2>&1 && ok=1 || ok=0
           grep -E "Test Case.*(passed|failed)|error:|最慢|找一遍|Executed" unit.log | sed "s|$PWD/||" | head -80
           [ "$ok" = 1 ]
+      - name: 正式版也编译一遍
+        run: |
+          xcodebuild -project WomenjiaDispatch.xcodeproj -target WomenjiaDispatch -sdk iphoneos -configuration Release \
+            $FLAGS SYMROOT="$PWD/release" build > release.log 2>&1 \
+            && echo "正式版编译通过" || { grep -E "error:" release.log | sort -u | head -60; exit 1; }
+  screens:
+    name: 点一遍、截图
+    runs-on: xcode-27
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 .github/pick_ipad.py >> "$GITHUB_ENV"
+      - name: 编译
+        run: |
+          xcodebuild build-for-testing -project WomenjiaDispatch.xcodeproj -scheme WomenjiaDispatch \
+            -destination "platform=iOS Simulator,id=$DEVICE" -derivedDataPath build $FLAGS > build.log 2>&1 \
+            || { grep -E "error:" build.log | sort -u | head -50; exit 1; }
       - name: 点一遍、截图
-        if: ${{ !cancelled() }}
         run: |
           xcodebuild test-without-building -project WomenjiaDispatch.xcodeproj -scheme WomenjiaDispatch \
             -destination "platform=iOS Simulator,id=$DEVICE" -derivedDataPath build \
             -only-testing:WomenjiaDispatchUITests -resultBundlePath screens.xcresult > screens.log 2>&1 && ok=1 || ok=0
-          grep -E "Test Case.*(passed|failed)|error:|measured|Executed" screens.log | sed "s|$PWD/||" | head -60
-          xcrun xcresulttool export attachments --path screens.xcresult --output-path shots || true
-          ls shots | head -60
+          grep -E "Test Case.*(passed|failed)|error:|measured|Executed" screens.log | sed "s|$PWD/||" | cut -c1-300 | head -60
           [ "$ok" = 1 ]
-      - uses: actions/upload-artifact@v4
+      - name: 把截图放回这个临时分支
         if: always()
-        with:
-          name: result
-          path: |
-            build.log
-            release.log
-            unit.log
-            screens.log
-            shots
+        run: |
+          xcrun xcresulttool export attachments --path screens.xcresult --output-path raw
+          python3 .github/name_shots.py raw shots
+          [ "$GITHUB_REF_NAME" = ipad-build ] || exit 0
+          git config user.name Claude; git config user.email noreply@anthropic.com
+          git add -f shots && git commit -qm "截图" && git push -q origin HEAD:ipad-build
