@@ -158,14 +158,15 @@ private struct StaffForm: View {
             .background(Theme.slip)
         }
         .background(Theme.paper)
-        .alert("\(person.name)真的不做了吗？", isPresented: $asksToRemove) {
-            Button("还在做", role: .cancel) { }
-            Button("不做了", role: .destructive) {
-                app.store.remove(person)
-                dismiss()
-            }
-        } message: {
-            Text("会移出名单，以前的单子还留着。")
+        .bigAsk(
+            "\(person.name)真的不做了吗？",
+            detail: "会移出名单，以前的单子还留着。",
+            keep: "还在做",
+            go: "不做了",
+            isShown: $asksToRemove
+        ) {
+            app.store.remove(person)
+            dismiss()
         }
     }
 
@@ -266,14 +267,15 @@ private struct CustomerForm: View {
                 .background(Theme.slip)
         }
         .background(Theme.paper)
-        .alert("删掉\(person.name)？", isPresented: $asksToRemove) {
-            Button("不删", role: .cancel) { }
-            Button("删掉", role: .destructive) {
-                app.store.remove(person)
-                dismiss()
-            }
-        } message: {
-            Text("只删客户资料，做过的单子还在。")
+        .bigAsk(
+            "删掉\(person.name)？",
+            detail: "只删客户资料，做过的单子还在。",
+            keep: "不删",
+            go: "删掉",
+            isShown: $asksToRemove
+        ) {
+            app.store.remove(person)
+            dismiss()
         }
     }
 

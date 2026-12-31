@@ -13,7 +13,7 @@ enum SampleData {
 
     private static let spots = [
         Spot(text: "浙江师范大学", room: "行政楼 201", latitude: 29.136, longitude: 119.643),
-        Spot(text: "金华站", room: "南广场办公室", latitude: 29.111, longitude: 119.638),
+        Spot(text: "金华站", room: "南广场办公室", latitude: 29.1125, longitude: 119.6308),
         Spot(text: "中国婺剧院", room: "后台休息室", latitude: 29.099, longitude: 119.664),
         Spot(text: "婺城区人民政府", room: "3 楼会议室", latitude: 29.088, longitude: 119.573),
         Spot(text: "白龙桥镇", room: "临江路仓库", latitude: 29.078, longitude: 119.558),

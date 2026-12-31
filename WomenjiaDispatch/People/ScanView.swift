@@ -23,6 +23,7 @@ struct ScanView: View {
     @State private var isReading = false
     @State private var people: [ScannedPerson] = []
     @State private var problem = ""
+    @State private var asksToLeave = false
 
     var body: some View {
         NavigationStack {
@@ -55,12 +56,16 @@ struct ScanView: View {
             .navigationTitle("拍本子录入")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("关掉") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("关掉") { if people.isEmpty { dismiss() } else { asksToLeave = true } }
+                }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("导入 \(String(chosenCount)) 条") { importChosen() }
                         .disabled(chosenCount == 0)
                 }
             }
+            .interactiveDismissDisabled(!people.isEmpty)
+            .bigAsk("认出来的还没导入", keep: "接着核对", go: "不要了", isShown: $asksToLeave) { dismiss() }
             .fullScreenCover(isPresented: $showsCamera) {
                 CameraPicker { image in read(image) }
                     .ignoresSafeArea()

@@ -48,12 +48,14 @@ struct OrderEditor: View {
                 .background(Theme.slip)
         }
         .background(Theme.paper)
-        .alert("可能重复了", isPresented: Binding { twin != nil } set: { if !$0 { twin = nil } }, presenting: twin) { _ in
-            Button("不加了", role: .cancel) { }
-            Button("还是要加") { save() }
-        } message: { other in
-            Text(verbatim: "\(other.customerName)那天\(Fmt.spokenClock(other.start))已经有 \(other.no) 号单。")
-        }
+        .bigAsk(
+            "可能重复了",
+            detail: twin.map { "\($0.customerName)那天\(Fmt.spokenClock($0.start))已经有 \($0.no) 号单。" } ?? "",
+            keep: "不加了",
+            go: "还是要加",
+            isDanger: false,
+            isShown: Binding { twin != nil } set: { if !$0 { twin = nil } }
+        ) { save() }
     }
 
     private var isBlank: Bool { draft.customerName.trimmed.isEmpty && draft.place.text.trimmed.isEmpty }

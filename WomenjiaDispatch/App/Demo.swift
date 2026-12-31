@@ -4,9 +4,11 @@ import Foundation
 /// 截图和测试用：带 -demo 启动时，数据放在临时文件夹，碰不到真的单子。
 ///   -demo -page 派人     打开某个页面
 ///   -demo -size 特大     换字号
+///   -demo -dark          用深色看
 @MainActor
 enum Demo {
     static var isOn: Bool { CommandLine.arguments.contains("-demo") }
+    static var isDark: Bool { isOn && CommandLine.arguments.contains("-dark") }
 
     static func folder() -> URL {
         let folder = URL.temporaryDirectory.appending(path: "demo-\(UUID().uuidString)", directoryHint: .isDirectory)

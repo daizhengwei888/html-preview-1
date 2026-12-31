@@ -168,9 +168,6 @@ struct SheetTitle: View {
         .padding(.top, 22)
         .padding(.bottom, 14)
         .interactiveDismissDisabled(isDirty)
-        .alert("刚填的还没保存", isPresented: $asksToLeave) {
-            Button("接着填", role: .cancel) { }
-            Button("不要了", role: .destructive) { dismiss() }
-        }
+        .bigAsk("刚填的还没保存", keep: "接着填", go: "不要了", isShown: $asksToLeave) { dismiss() }
     }
 }

@@ -14,6 +14,9 @@ struct WomenjiaDispatchApp: App {
                 .environment(\.timeZone, .china)
                 .dynamicTypeSize(app.settings.textSize.value)
                 .tint(Theme.blue)
+                #if DEBUG
+                .preferredColorScheme(Demo.isDark ? .dark : nil)
+                #endif
         }
         .onChange(of: scenePhase) { _, phase in
             app.sceneChanged(to: phase)

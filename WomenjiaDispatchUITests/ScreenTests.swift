@@ -9,9 +9,9 @@ final class ScreenTests: XCTestCase {
         XCUIDevice.shared.orientation = .landscapeLeft
     }
 
-    private func open(_ page: String = "", size: String = "大") {
+    private func open(_ page: String = "", size: String = "大", isDark: Bool = false) {
         app = XCUIApplication()
-        app.launchArguments = ["-demo", "-size", size] + (page.isEmpty ? [] : ["-page", page])
+        app.launchArguments = ["-demo", "-size", size] + (page.isEmpty ? [] : ["-page", page]) + (isDark ? ["-dark"] : [])
         app.launch()
     }
 
@@ -21,6 +21,11 @@ final class ScreenTests: XCTestCase {
         shot.name = name
         shot.lifetime = .keepAlways
         add(shot)
+    }
+
+    private func isGone(_ element: XCUIElement) -> Bool {
+        let gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: element)
+        return XCTWaiter().wait(for: [gone], timeout: 8) == .completed
     }
 
     func testPages() {
@@ -42,14 +47,15 @@ final class ScreenTests: XCTestCase {
         name.tap()
         name.typeText("abc")
         app.buttons["关掉"].firstMatch.tap()
-        XCTAssertTrue(app.alerts["刚填的还没保存"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["刚填的还没保存"].waitForExistence(timeout: 5))
         keep("36 没保存就关", after: 1)
-        app.alerts.buttons["接着填"].tap()
+        app.buttons["接着填"].tap()
+        XCTAssertTrue(isGone(app.staticTexts["刚填的还没保存"]))
         XCTAssertTrue(name.exists, "点接着填，填的东西还在")
         app.buttons["关掉"].firstMatch.tap()
-        app.alerts.buttons["不要了"].tap()
-        XCTAssertTrue(app.buttons["新增"].firstMatch.waitForExistence(timeout: 5))
-        XCTAssertFalse(name.exists)
+        XCTAssertTrue(app.buttons["不要了"].waitForExistence(timeout: 5))
+        app.buttons["不要了"].tap()
+        XCTAssertTrue(isGone(name), "点不要了，页面要关掉")
     }
 
     /// 说话：听着、回答、一路说“好”
@@ -76,14 +82,12 @@ final class ScreenTests: XCTestCase {
 
     /// 晚上 iPad 会自动变深色，字也要看得清
     func testDark() {
-        XCUIDevice.shared.appearance = .dark
-        open("展开")
+        open("展开", isDark: true)
         keep("24 深色", after: 6)
-        open("回答")
+        open("回答", isDark: true)
         keep("25 深色 回答", after: 9)
-        open("派人")
+        open("派人", isDark: true)
         keep("26 深色 派人", after: 5)
-        XCUIDevice.shared.appearance = .light
     }
 
     func testPortrait() {
@@ -118,7 +122,7 @@ final class ScreenTests: XCTestCase {
         keep("32 正在做的单")
         finish.tap()
         XCTAssertTrue(app.buttons["收到了"].waitForExistence(timeout: 3), "做完要接着问钱")
-        keep("33 盖章", after: 0.5)
+        keep("33 盖章", after: 0.1)
         app.buttons["收到了"].tap()
         app.buttons["微信"].firstMatch.tap()
         keep("34 收好钱", after: 1.5)
