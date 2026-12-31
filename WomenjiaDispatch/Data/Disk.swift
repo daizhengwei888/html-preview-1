@@ -73,28 +73,50 @@ final class Disk: @unchecked Sendable {
 /// 自动备份到 iCloud 云盘里的一个文件夹。选一次文件夹就行，免费 Apple ID 也能用。
 enum CloudFolder {
     private static let key = "cloudFolder"
+    private static let goodKey = "cloudFolderGood"
+    private static let badKey = "cloudFolderBad"
 
     static var isSet: Bool { UserDefaults.standard.data(forKey: key) != nil }
+    /// 上次放进去是什么时候
+    static var lastGood: Date? { UserDefaults.standard.object(forKey: goodKey) as? Date }
+    /// 从什么时候开始放不进去的。好着就是空
+    static var badSince: Date? { UserDefaults.standard.object(forKey: badKey) as? Date }
+
+    /// 放不进去超过一天才说，偶尔断一下网不打扰
+    static func note(now: Date) -> String? {
+        guard isSet, let badSince else { return nil }
+        let days = Int(now.timeIntervalSince(badSince) / 86_400)
+        return days < 1 ? nil : "单子有 \(days) 天没存到云盘了，让家里人看一下。"
+    }
 
     static func remember(_ folder: URL) -> Bool {
         let opened = folder.startAccessingSecurityScopedResource()
         defer { if opened { folder.stopAccessingSecurityScopedResource() } }
         guard let mark = try? folder.bookmarkData() else { return false }
+        forget()
         UserDefaults.standard.set(mark, forKey: key)
         return true
     }
 
-    static func forget() { UserDefaults.standard.removeObject(forKey: key) }
+    static func forget() {
+        for name in [key, goodKey, badKey] { UserDefaults.standard.removeObject(forKey: name) }
+    }
 
     static func put(_ bytes: Data, name: String) {
         guard let mark = UserDefaults.standard.data(forKey: key) else { return }
-        var isStale = false
-        guard let folder = try? URL(resolvingBookmarkData: mark, bookmarkDataIsStale: &isStale) else { return }
-        let opened = folder.startAccessingSecurityScopedResource()
-        defer { if opened { folder.stopAccessingSecurityScopedResource() } }
-        try? bytes.write(to: folder.appending(path: name), options: .atomic)
-        if isStale, let fresh = try? folder.bookmarkData() {
-            UserDefaults.standard.set(fresh, forKey: key)
+        do {
+            var isStale = false
+            let folder = try URL(resolvingBookmarkData: mark, bookmarkDataIsStale: &isStale)
+            let opened = folder.startAccessingSecurityScopedResource()
+            defer { if opened { folder.stopAccessingSecurityScopedResource() } }
+            try bytes.write(to: folder.appending(path: name), options: .atomic)
+            if isStale, let fresh = try? folder.bookmarkData() {
+                UserDefaults.standard.set(fresh, forKey: key)
+            }
+            UserDefaults.standard.set(Date(), forKey: goodKey)
+            UserDefaults.standard.removeObject(forKey: badKey)
+        } catch {
+            if badSince == nil { UserDefaults.standard.set(Date(), forKey: badKey) }
         }
     }
 }

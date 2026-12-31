@@ -142,6 +142,26 @@ final class DispatchTests: XCTestCase {
         XCTAssertNotNil(store.knownPoint(of: "丹溪路"))
     }
 
+    /// 云盘文件夹放得进去就记时间，放不进去满一天就说
+    func testCloudFolderTellsWhenItFails() throws {
+        defer { CloudFolder.forget() }
+        let folder = URL.temporaryDirectory.appending(path: "cloud-\(UUID().uuidString)", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        XCTAssertTrue(CloudFolder.remember(folder))
+        XCTAssertNil(CloudFolder.lastGood)
+
+        CloudFolder.put(Data("一".utf8), name: "单子.json")
+        XCTAssertNotNil(CloudFolder.lastGood)
+        XCTAssertNil(CloudFolder.badSince)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: folder.appending(path: "单子.json").path(percentEncoded: false)))
+
+        try FileManager.default.removeItem(at: folder)
+        CloudFolder.put(Data("二".utf8), name: "单子.json")
+        XCTAssertNotNil(CloudFolder.badSince, "文件夹没了要记下来")
+        XCTAssertNil(CloudFolder.note(now: Date()), "刚失败一次先不打扰")
+        XCTAssertNotNil(CloudFolder.note(now: Date().addingTimeInterval(2 * 86_400)))
+    }
+
     func testCheckedPlaceIsRememberedFromOldOrders() {
         let store = makeStore()
         var draft = order("2027-01-04 14:00")

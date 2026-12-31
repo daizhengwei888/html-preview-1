@@ -42,6 +42,7 @@ enum Demo {
         case "账本": app.ui.sheet = .ledger
         case "人员": app.ui.sheet = .people
         case "设置": app.ui.sheet = .settings
+        case "家里人": app.ui.sheet = .family
         case "路线": app.focus(staff.id)
         case "打字": app.ui.isTyping = true
         case "听": app.voice.pretend(hearing: "明天下午两点，给郑老师加一单保洁")

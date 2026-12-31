@@ -29,7 +29,7 @@ struct OrderEditor: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            SheetTitle(title: isNew ? "新增订单" : "修改 \(draft.no) 号单")
+            SheetTitle(title: isNew ? "新增订单" : "修改 \(draft.no) 号单", isDirty: isDirty)
             ScrollView {
                 VStack(spacing: 16) {
                     customer
@@ -48,7 +48,6 @@ struct OrderEditor: View {
                 .background(Theme.slip)
         }
         .background(Theme.paper)
-        .interactiveDismissDisabled(draft != original)
         .alert("可能重复了", isPresented: Binding { twin != nil } set: { if !$0 { twin = nil } }, presenting: twin) { _ in
             Button("不加了", role: .cancel) { }
             Button("还是要加") { save() }
@@ -58,6 +57,12 @@ struct OrderEditor: View {
     }
 
     private var isBlank: Bool { draft.customerName.trimmed.isEmpty && draft.place.text.trimmed.isEmpty }
+
+    private var isDirty: Bool {
+        draft != original || everyWeeks > 0
+            || amount != (original.quantity.map(Fmt.number) ?? "")
+            || price != (original.price.map(Fmt.number) ?? "")
+    }
 
     // MARK: 客户
 

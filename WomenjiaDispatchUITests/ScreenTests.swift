@@ -26,12 +26,30 @@ final class ScreenTests: XCTestCase {
     func testPages() {
         open()
         keep("01 主页", after: 9)
-        for (number, page) in ["展开", "派人", "发派单", "改时间", "收款", "新增", "账本", "人员", "设置", "路线", "打字", "请假"].enumerated() {
+        for (number, page) in ["展开", "派人", "发派单", "改时间", "收款", "新增", "账本", "人员", "设置", "路线", "打字", "请假", "家里人"].enumerated() {
             open(page)
             keep(String(format: "%02d ", number + 2) + page, after: 5)
         }
         open("空的")
-        keep("14 第一次打开", after: 4)
+        keep("15 第一次打开", after: 4)
+    }
+
+    /// 新增填了一半点“关掉”，要先问一声
+    func testUnsavedOrderAsksFirst() {
+        open("新增")
+        let name = app.textFields["例如 张女士"].firstMatch
+        XCTAssertTrue(name.waitForExistence(timeout: 20))
+        name.tap()
+        name.typeText("abc")
+        app.buttons["关掉"].firstMatch.tap()
+        XCTAssertTrue(app.alerts["刚填的还没保存"].waitForExistence(timeout: 5))
+        keep("36 没保存就关", after: 1)
+        app.alerts.buttons["接着填"].tap()
+        XCTAssertTrue(name.exists, "点接着填，填的东西还在")
+        app.buttons["关掉"].firstMatch.tap()
+        app.alerts.buttons["不要了"].tap()
+        XCTAssertTrue(app.buttons["新增"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertFalse(name.exists)
     }
 
     /// 说话：听着、回答、一路说“好”

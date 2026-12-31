@@ -136,7 +136,10 @@ struct AssignSheet: View {
 struct SheetTitle: View {
     let title: String
     var detail = ""
+    /// 填了东西还没保存。点“关掉”先问一声，往下划也关不掉
+    var isDirty = false
     @Environment(\.dismiss) private var dismiss
+    @State private var asksToLeave = false
 
     var body: some View {
         HStack(alignment: .top) {
@@ -151,7 +154,7 @@ struct SheetTitle: View {
                 }
             }
             Spacer(minLength: 12)
-            Button { dismiss() } label: {
+            Button { if isDirty { asksToLeave = true } else { dismiss() } } label: {
                 Text("关掉")
                     .font(.body.weight(.semibold))
                     .foregroundStyle(Theme.blue)
@@ -164,5 +167,10 @@ struct SheetTitle: View {
         .padding(.horizontal, 22)
         .padding(.top, 22)
         .padding(.bottom, 14)
+        .interactiveDismissDisabled(isDirty)
+        .alert("刚填的还没保存", isPresented: $asksToLeave) {
+            Button("接着填", role: .cancel) { }
+            Button("不要了", role: .destructive) { dismiss() }
+        }
     }
 }

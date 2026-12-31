@@ -22,6 +22,8 @@ enum Sheet: Identifiable, Equatable {
     case scan
     case plans
     case settings
+    /// 设置里“家里人来设”那一页
+    case family
 
     var id: String {
         switch self {
@@ -37,6 +39,7 @@ enum Sheet: Identifiable, Equatable {
         case .scan: return "scan"
         case .plans: return "plans"
         case .settings: return "settings"
+        case .family: return "family"
         }
     }
 }

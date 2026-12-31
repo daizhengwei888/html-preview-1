@@ -7,10 +7,11 @@ struct AttentionList: View {
 
     var body: some View {
         let issues = app.issues
-        if !issues.isEmpty || app.expiryNote != nil {
+        let notes = app.familyNotes
+        if !issues.isEmpty || !notes.isEmpty {
             VStack(alignment: .leading, spacing: 10) {
                 HStack {
-                    Text(verbatim: "要处理 \(issues.count) 件")
+                    Text(verbatim: "要处理 \(issues.count + notes.count) 件")
                         .font(.title3.weight(.bold))
                         .foregroundStyle(Theme.ink)
                         .contentTransition(.numericText())
@@ -24,8 +25,13 @@ struct AttentionList: View {
                         .frame(minHeight: 44)
                     }
                 }
-                if let note = app.expiryNote {
-                    row(icon: "clock.badge.exclamationmark", tint: Theme.redText, text: note, button: nil) {}
+                ForEach(notes) { note in
+                    row(
+                        icon: note.kind == .cloud ? "icloud.slash" : "clock.badge.exclamationmark",
+                        tint: Theme.redText,
+                        text: note.text,
+                        button: note.kind == .cloud ? "去看看" : nil
+                    ) { app.ui.sheet = .family }
                 }
                 ForEach(showsAll ? issues : Array(issues.prefix(1))) { issue in
                     row(icon: issue.icon, tint: issue.tint, text: issue.text, button: issue.button) {

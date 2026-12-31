@@ -72,6 +72,7 @@ private struct SheetContent: View {
         case .scan: ScanView()
         case .plans: PlansView()
         case .settings: SettingsView()
+        case .family: SettingsView(opensFamily: true)
         }
     }
 

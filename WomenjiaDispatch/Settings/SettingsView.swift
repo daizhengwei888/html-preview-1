@@ -5,9 +5,13 @@ import UniformTypeIdentifiers
 /// 设置。上面几样老板自己会用到，技术上的都收在“家里人来设”里面
 struct SettingsView: View {
     @Environment(AppModel.self) private var app
-    @State private var path: [Page] = []
+    @State private var path: [Page]
 
     enum Page: Hashable { case services, records, trash, family }
+
+    init(opensFamily: Bool = false) {
+        _path = State(initialValue: opensFamily ? [.family] : [])
+    }
 
     var body: some View {
         NavigationStack(path: $path) {
@@ -43,6 +47,9 @@ struct SettingsView: View {
                     }
                 }
                 .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .confirmationAction) { Button("好了") { app.ui.sheet = nil } }
+                }
             }
         }
     }
@@ -215,7 +222,6 @@ private struct FamilyPage: View {
     @State private var wantsFolder = false
     @State private var note = ""
     @State private var backupFile: URL?
-    @State private var hasCloudFolder = CloudFolder.isSet
 
     var body: some View {
         Form {
@@ -297,15 +303,15 @@ private struct FamilyPage: View {
 
     private var backup: some View {
         Section {
-            Button(hasCloudFolder ? "换一个云盘文件夹" : "选一个 iCloud 云盘文件夹", systemImage: "icloud") {
+            Button(app.settings.hasCloudFolder ? "换一个云盘文件夹" : "选一个 iCloud 云盘文件夹", systemImage: "icloud") {
                 wantsFolder = true
                 isPicking = true
             }
-            if hasCloudFolder {
-                Label("每天自动往云盘放一份", systemImage: "checkmark.circle.fill").foregroundStyle(Theme.greenText)
+            if app.settings.hasCloudFolder {
+                cloudState
                 Button("不往云盘放了", role: .destructive) {
                     CloudFolder.forget()
-                    hasCloudFolder = false
+                    app.settings.hasCloudFolder = false
                 }
             }
             if let backupFile {
@@ -322,6 +328,18 @@ private struct FamilyPage: View {
             Text("备份")
         } footer: {
             Text("iPad 里每天自动留一份，保留 14 天。删掉 App 会连这些一起删，所以一定要选一个云盘文件夹。")
+        }
+    }
+
+    @ViewBuilder
+    private var cloudState: some View {
+        if CloudFolder.badSince != nil {
+            Label("最近没放进去，换一个文件夹试试", systemImage: "exclamationmark.triangle.fill").foregroundStyle(Theme.redText)
+        } else if let last = CloudFolder.lastGood {
+            Label("放好了，最近一次是\(Fmt.dayName(last)) \(Fmt.clock(last))", systemImage: "checkmark.circle.fill")
+                .foregroundStyle(Theme.greenText)
+        } else {
+            Label("选好了，录了真单子就开始放", systemImage: "checkmark.circle.fill").foregroundStyle(Theme.greenText)
         }
     }
 
@@ -344,9 +362,10 @@ private struct FamilyPage: View {
             note = "这个文件夹用不了，换一个试试。"
             return
         }
-        hasCloudFolder = true
-        note = "以后每天往“\(url.lastPathComponent)”里放一份。"
+        // 马上放一份试试，放不进去当场就知道
         app.store.flush()
+        app.settings.hasCloudFolder = true
+        note = CloudFolder.badSince == nil ? "以后每次改动都往“\(url.lastPathComponent)”里放一份，一天一个文件。" : ""
     }
 
     private func importBackup(_ result: Result<URL, any Error>) {

@@ -3,6 +3,23 @@ import Observation
 import SwiftUI
 import UIKit
 
+/// 要家里人来弄的事：App 快到期、云盘放不进去
+struct FamilyNote: Identifiable, Equatable {
+    enum Kind { case expiry, cloud }
+
+    let kind: Kind
+    let text: String
+    var id: Kind { kind }
+
+    static func all(now: Date) -> [FamilyNote] {
+        [
+            Expiry.note(now: now).map { FamilyNote(kind: .expiry, text: $0) },
+            CloudFolder.note(now: now).map { FamilyNote(kind: .cloud, text: $0) },
+        ]
+        .compactMap { $0 }
+    }
+}
+
 /// 把数据、界面、语音和助手接在一起。界面上每个按钮按下去做什么，都在这里。
 @MainActor
 @Observable
@@ -25,7 +42,7 @@ final class AppModel {
 
     /// 要处理的事，数据变了或过了一会儿才重算
     private(set) var issues: [Issue] = []
-    private(set) var expiryNote: String?
+    private(set) var familyNotes: [FamilyNote] = []
 
     @ObservationIgnored private var resumesMicrophone = false
 
@@ -78,8 +95,8 @@ final class AppModel {
     private func refreshIssues() {
         let fresh = Checkup.run(store.data, now: Date())
         if fresh != issues { issues = fresh }
-        let note = Expiry.note(now: Date())
-        if note != expiryNote { expiryNote = note }
+        let notes = FamilyNote.all(now: Date())
+        if notes != familyNotes { familyNotes = notes }
     }
 
     /// 切到微信粘贴时麦克风会停，切回来自动接着听

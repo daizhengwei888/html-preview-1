@@ -296,7 +296,7 @@ private struct EmptyDay: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            if app.store.data.staff.isEmpty && app.store.data.orders.isEmpty {
+            if app.store.data.orders.isEmpty && !FirstSteps.isDone(app) {
                 FirstSteps()
             } else {
                 Text("这天还没有单子")
@@ -314,18 +314,27 @@ private struct EmptyDay: View {
     }
 }
 
-/// 第一次打开：家里人照着做三步就能交给老板用
+/// 第一次打开：家里人照着做四步就能交给老板用
 private struct FirstSteps: View {
     @Environment(AppModel.self) private var app
 
+    static func isDone(_ app: AppModel) -> Bool {
+        !app.store.data.staff.isEmpty && app.settings.hasKey && app.reminders.isOn && app.settings.hasCloudFolder
+    }
+
     var body: some View {
-        Text("开始用之前，先设好三样")
+        Text("开始用之前，先设好四样")
             .font(.title3.weight(.semibold))
             .foregroundStyle(Theme.ink)
-        step(1, "录入员工", "去录入", isDone: !app.store.data.staff.isEmpty) { app.ui.sheet = .people }
-        step(2, "让助手能听懂话", "去设置", isDone: app.settings.hasKey) { app.ui.sheet = .settings }
+        // Key 放第一步，拍本子录员工也要用它
+        step(1, "让助手能听懂话", "去设置", isDone: app.settings.hasKey) { app.ui.sheet = .family }
+        step(2, "录入员工", "去录入", isDone: !app.store.data.staff.isEmpty) { app.ui.sheet = .people }
         step(3, "到点会提醒", "打开", isDone: app.reminders.isOn) { Task { await app.reminders.ask() } }
-        BigButton(title: "先用假单子练一练", icon: "hand.tap", look: .soft) { app.loadSample() }
+        step(4, "单子多存一份", "去选", isDone: app.settings.hasCloudFolder) { app.ui.sheet = .family }
+        // 录过员工就不露了，免得假单子把真名单盖掉
+        if app.store.data.staff.isEmpty {
+            BigButton(title: "先用假单子练一练", icon: "hand.tap", look: .soft) { app.loadSample() }
+        }
     }
 
     private func step(_ number: Int, _ title: String, _ todo: String, isDone: Bool, action: @escaping () -> Void) -> some View {

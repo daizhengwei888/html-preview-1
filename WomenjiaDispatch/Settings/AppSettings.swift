@@ -39,6 +39,8 @@ final class AppSettings {
     /// 关掉思考模式，回答快很多
     var skipsThinking: Bool { didSet { Self.keep(skipsThinking, "skipsThinking") } }
     var apiKey: String { didSet { Keychain.save(apiKey.trimmed, as: "deepseek") } }
+    /// 选过云盘文件夹没有
+    var hasCloudFolder = CloudFolder.isSet
 
     init() {
         let saved = UserDefaults.standard

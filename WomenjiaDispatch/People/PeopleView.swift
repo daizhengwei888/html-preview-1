@@ -116,7 +116,7 @@ private struct StaffForm: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            SheetTitle(title: isNew ? "加员工" : person.name)
+            SheetTitle(title: isNew ? "加员工" : person.name, isDirty: isDirty)
             ScrollView {
                 VStack(spacing: 16) {
                     Card {
@@ -171,6 +171,7 @@ private struct StaffForm: View {
 
     private var isNew: Bool { app.store.staff(person.id) == nil }
     private var isBlank: Bool { person.name.trimmed.isEmpty }
+    private var isDirty: Bool { app.store.staff(person.id).map { $0 != person } ?? !isBlank }
 
     private var leaves: some View {
         Card(title: "请假") {
@@ -223,7 +224,7 @@ private struct CustomerForm: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            SheetTitle(title: saved == nil ? "加客户" : person.name)
+            SheetTitle(title: saved == nil ? "加客户" : person.name, isDirty: isDirty)
             ScrollView {
                 VStack(spacing: 16) {
                     if let last = history.last {
@@ -278,6 +279,7 @@ private struct CustomerForm: View {
 
     private var saved: Customer? { app.store.customer(person.id) }
     private var isBlank: Bool { person.name.trimmed.isEmpty }
+    private var isDirty: Bool { saved.map { $0 != person } ?? !isBlank }
 
     private var history: [Order] {
         app.store.data.orders.filter { $0.isLive && $0.customerID == person.id }.sorted(by: Checkup.earlier)
