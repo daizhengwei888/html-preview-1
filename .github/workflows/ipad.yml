@@ -54,11 +54,23 @@ jobs:
             -only-testing:WomenjiaDispatchUITests -resultBundlePath screens.xcresult > screens.log 2>&1 && ok=1 || ok=0
           grep -E "Test Case.*(passed|failed)|error:|measured|Executed" screens.log | sed "s|$PWD/||" | cut -c1-300 | head -60
           [ "$ok" = 1 ]
+      - name: 录一段像
+        if: always()
+        run: |
+          xcrun simctl io "$DEVICE" recordVideo --codec h264 --force story.mov & recorder=$!
+          sleep 2
+          TEST_RUNNER_STORY=1 xcodebuild test-without-building -project WomenjiaDispatch.xcodeproj -scheme WomenjiaDispatch \
+            -destination "platform=iOS Simulator,id=$DEVICE" -derivedDataPath build \
+            -only-testing:WomenjiaDispatchUITests/ScreenTests/testStory > story.log 2>&1 || true
+          kill -INT $recorder; wait $recorder || true
+          grep -E "Test Case.*(passed|failed|skipped)|error:" story.log | cut -c1-300 | head
+          ls -la story.mov
       - name: 把截图放回这个临时分支
         if: always()
         run: |
           xcrun xcresulttool export attachments --path screens.xcresult --output-path raw
           python3 .github/name_shots.py raw shots
+          [ -f story.mov ] && cp story.mov shots/ || true
           [ "$GITHUB_REF_NAME" = ipad-build ] || exit 0
           git config user.name Claude; git config user.email noreply@anthropic.com
           git add -f shots && git commit -qm "截图" && git push -q origin HEAD:ipad-build

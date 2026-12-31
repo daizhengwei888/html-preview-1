@@ -261,7 +261,13 @@ extension Voice {
         phase = .listening
         heard = text
         isAwake = true
-        meter.pretend(0.7)
+        meter.pretend(Float.random(in: 0.25...0.85))
+    }
+
+    func pretendDone() {
+        heard = ""
+        phase = .off
+        meter.rest()
     }
 }
 #endif

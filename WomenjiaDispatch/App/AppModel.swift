@@ -107,6 +107,9 @@ final class AppModel {
     // MARK: 语音
 
     func toggleMicrophone() {
+        #if DEBUG
+        if Demo.isOn { return Demo.talk(self) }
+        #endif
         if reader.isSpeaking, voice.isOn {
             reader.stop()
         } else if voice.isOn {

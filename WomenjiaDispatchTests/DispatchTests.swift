@@ -142,6 +142,15 @@ final class DispatchTests: XCTestCase {
         XCTAssertNotNil(store.knownPoint(of: "丹溪路"))
     }
 
+    func testCheckedPlaceIsRememberedFromOldOrders() {
+        let store = makeStore()
+        var draft = order("2027-01-04 14:00")
+        draft.customerName = ""
+        store.add(draft)
+        XCTAssertNotNil(store.knownPoint(of: "丹溪路"), "没建客户档案的单子，核对过的位置也要记得")
+        XCTAssertNil(store.knownPoint(of: "丹溪"))
+    }
+
     // MARK: 找问题
 
     func testCheckup() {

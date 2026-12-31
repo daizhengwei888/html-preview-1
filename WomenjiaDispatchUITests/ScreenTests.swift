@@ -96,6 +96,45 @@ final class ScreenTests: XCTestCase {
         keep("35 撤销", after: 1.5)
     }
 
+    /// 录像用：像人一样不紧不慢地走一遍。平时跑测试会跳过
+    func testStory() throws {
+        try XCTSkipUnless(ProcessInfo.processInfo.environment["STORY"] == "1", "只在录像时跑")
+        func pause(_ seconds: TimeInterval) { Thread.sleep(forTimeInterval: seconds) }
+        open()
+        XCTAssertTrue(app.buttons["派人"].firstMatch.waitForExistence(timeout: 15))
+        pause(6)
+        app.buttons["派人"].firstMatch.tap()
+        pause(1)
+        app.staticTexts["最合适"].firstMatch.tap()
+        pause(0.4)
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH '派给'")).firstMatch.tap()
+        pause(1)
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH '复制给'")).firstMatch.tap()
+        pause(1)
+        app.buttons["好了"].tap()
+        pause(0.5)
+        app.staticTexts["金华站"].firstMatch.tap()
+        pause(1)
+        app.buttons["做完了"].firstMatch.tap()
+        pause(1)
+        app.buttons["收到了"].tap()
+        pause(0.5)
+        app.buttons["微信"].firstMatch.tap()
+        pause(1)
+        app.staticTexts["李阿姨"].firstMatch.tap()
+        pause(1.5)
+        app.buttons["看全部"].tap()
+        pause(0.8)
+        app.buttons["金华市"].tap()
+        pause(1.2)
+        app.buttons["婺城区"].tap()
+        pause(1.2)
+        app.buttons["打开麦克风"].tap()
+        pause(6)
+        app.buttons["好"].firstMatch.tap()
+        pause(2.5)
+    }
+
     /// 来回翻日子、开合单子，看有没有掉帧
     func testSmoothness() {
         open()

@@ -45,16 +45,32 @@ enum Demo {
         case "路线": app.focus(staff.id)
         case "打字": app.ui.isTyping = true
         case "听": app.voice.pretend(hearing: "明天下午两点，给郑老师加一单保洁")
-        case "回答":
-            let tomorrow = Calendar.china.date(byAdding: .day, value: 1, to: Date()) ?? Date()
-            Task {
-                await app.agent.pretend("明天下午两点，给张女士加一单保洁，在金华站", "add_order", [
-                    "customer": "张女士", "address": "金华站", "start": Fmt.machineDay(tomorrow) + " 14:00",
-                ])
-            }
+        case "回答": Task { await add(app) }
         case "请假":
             app.store.addLeave(staff.id, from: Date(), to: Date())
         default: break
+        }
+    }
+
+    private static let words = "明天下午两点，给张女士加一单保洁，在金华站"
+
+    private static func add(_ app: AppModel) async {
+        let tomorrow = Calendar.china.date(byAdding: .day, value: 1, to: Date()) ?? Date()
+        await app.agent.pretend(words, "add_order", [
+            "customer": "张女士", "address": "金华站", "start": Fmt.machineDay(tomorrow) + " 14:00",
+        ])
+    }
+
+    /// 录像用：按麦克风时，照着一句现成的话演一遍，不真的录音，也不连网
+    static func talk(_ app: AppModel) {
+        Task {
+            for count in 1...words.count {
+                app.voice.pretend(hearing: String(words.prefix(count)))
+                try? await Task.sleep(for: .milliseconds(95))
+            }
+            try? await Task.sleep(for: .milliseconds(700))
+            app.voice.pretendDone()
+            await add(app)
         }
     }
 }

@@ -249,10 +249,11 @@ final class Store {
         return suggestedPrice(for: new) ?? new.price
     }
 
-    /// 以前核对过的地方
+    /// 以前核对过的地方，客户档案和做过的单子里都找一遍
     func knownPoint(of address: String) -> CLLocationCoordinate2D? {
-        let checked = data.customers.lazy.map(\.place).first { $0.text == address && !$0.needsCheck && $0.coordinate != nil }
-        return checked?.coordinate
+        func isChecked(_ place: Place) -> Bool { place.text == address && !place.needsCheck && place.coordinate != nil }
+        let place = data.customers.first { isChecked($0.place) }?.place ?? data.orders.last { isChecked($0.place) }?.place
+        return place?.coordinate
     }
 
     /// 加钟：时间加长，按小时算的把钱也加上
