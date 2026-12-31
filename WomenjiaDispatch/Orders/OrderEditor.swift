@@ -43,9 +43,7 @@ struct OrderEditor: View {
                 .padding(20)
             }
             .scrollDismissesKeyboard(.interactively)
-            BigButton(title: isNew ? "保存，下一步派人" : "保存") { check() }
-                .disabled(isBlank)
-                .opacity(isBlank ? 0.45 : 1)
+            BigButton(title: isBlank ? "先填客户称呼或地址" : isNew ? "保存，下一步派人" : "保存", isOff: isBlank) { check() }
                 .padding(20)
                 .background(Theme.slip)
         }
@@ -119,8 +117,12 @@ struct OrderEditor: View {
                     placeNote = ""
                 }
             BigField(title: "几栋几单元几室", prompt: "例如 3 栋 2 单元 501", text: $draft.place.room)
-            BigButton(title: isSearching ? "正在找" : "在地图上找一找", icon: "magnifyingglass", look: .soft) { search() }
-                .disabled(isSearching || draft.place.text.trimmed.isEmpty)
+            BigButton(
+                title: isSearching ? "正在找" : "在地图上找一找",
+                icon: "magnifyingglass",
+                look: .soft,
+                isOff: isSearching || draft.place.text.trimmed.isEmpty
+            ) { search() }
             ForEach(hits.prefix(5)) { hit in
                 let isPicked = draft.place.latitude == hit.latitude && draft.place.longitude == hit.longitude
                 Button { choose(hit) } label: {

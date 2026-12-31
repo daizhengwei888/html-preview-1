@@ -75,6 +75,8 @@ struct BigButton: View {
     var look = Look.main
     /// 占满一整行
     var fills = true
+    /// 还不能按。变成灰底灰字，字照样看得清，写明还差什么
+    var isOff = false
     let action: () -> Void
 
     var body: some View {
@@ -92,9 +94,12 @@ struct BigButton: View {
             .contentShape(.rect)
         }
         .buttonStyle(PressStyle())
+        .disabled(isOff)
+        .animation(Motion.tap, value: isOff)
     }
 
     private var paint: Color {
+        if isOff { return Theme.press }
         switch look {
         case .main: return Theme.blueFill
         case .soft: return Theme.press
@@ -104,6 +109,7 @@ struct BigButton: View {
     }
 
     private var ink: Color {
+        if isOff { return Theme.soft }
         switch look {
         case .main, .danger: return .white
         case .soft: return Theme.blue

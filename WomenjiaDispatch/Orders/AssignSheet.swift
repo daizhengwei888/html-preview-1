@@ -41,9 +41,8 @@ struct AssignSheet: View {
                 .padding(20)
             }
             if !people.isEmpty {
-                BigButton(title: buttonTitle) { assign(order) }
-                    .disabled(chosen.isEmpty && order.staffIDs.isEmpty)
-                    .opacity(chosen.isEmpty && order.staffIDs.isEmpty ? 0.45 : 1)
+                let isOff = chosen.isEmpty && order.staffIDs.isEmpty
+                BigButton(title: isOff ? "先点一个人，点两个就是一起去" : buttonTitle, isOff: isOff) { assign(order) }
                     .padding(20)
                     .background(Theme.slip)
             }

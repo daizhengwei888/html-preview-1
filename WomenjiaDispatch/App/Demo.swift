@@ -44,6 +44,16 @@ enum Demo {
         case "设置": app.ui.sheet = .settings
         case "路线": app.focus(staff.id)
         case "打字": app.ui.isTyping = true
+        case "听": app.voice.pretend(hearing: "明天下午两点，给郑老师加一单保洁")
+        case "回答":
+            let tomorrow = Calendar.china.date(byAdding: .day, value: 1, to: Date()) ?? Date()
+            Task {
+                await app.agent.pretend("明天下午两点，给张女士加一单保洁，在金华站", "add_order", [
+                    "customer": "张女士", "address": "金华站", "start": Fmt.machineDay(tomorrow) + " 14:00",
+                ])
+            }
+        case "请假":
+            app.store.addLeave(staff.id, from: Date(), to: Date())
         default: break
         }
     }

@@ -181,15 +181,18 @@ final class LevelMeter: @unchecked Sendable {
         }
         guard count > 0 else { return }
         let decibels = 10 * log10(max(sum / count, 0.000_000_1))
-        let loudness = min(1, max(0, (decibels + 48) / 36))
-        lock.lock()
-        value = loudness
-        lock.unlock()
+        set(min(1, max(0, (decibels + 48) / 36)))
     }
 
-    func rest() {
+    func rest() { set(0) }
+
+    #if DEBUG
+    func pretend(_ level: Float) { set(level) }
+    #endif
+
+    private func set(_ level: Float) {
         lock.lock()
-        value = 0
+        value = level
         lock.unlock()
     }
 }

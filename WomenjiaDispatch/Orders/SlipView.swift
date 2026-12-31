@@ -5,6 +5,7 @@ struct SlipView: View {
     let order: Order
     let isOpen: Bool
     @Environment(AppModel.self) private var app
+    @Environment(\.dynamicTypeSize) private var typeSize
     @ScaledMetric(relativeTo: .title2) private var stub: CGFloat = 82
 
     var body: some View {
@@ -90,14 +91,18 @@ struct SlipView: View {
                     .font(.body.weight(.semibold))
                     .foregroundStyle(Theme.yellowText)
             } else {
-                ForEach(people) { person in
-                    StaffBadge(name: person.name, size: 28, fill: stage.fill)
-                        .transition(.scale.combined(with: .opacity))
+                // 字调到特大时，两个人的圆章就不画了，地方让给名字
+                if people.count == 1 || !typeSize.isAccessibilitySize {
+                    ForEach(people) { person in
+                        StaffBadge(name: person.name, size: 28, fill: stage.fill)
+                            .transition(.scale.combined(with: .opacity))
+                    }
                 }
                 Text(verbatim: people.map(\.name).joined(separator: "、"))
                     .font(.body.weight(.semibold))
                     .foregroundStyle(Theme.ink)
-                    .lineLimit(1)
+                    .lineLimit(2)
+                    .multilineTextAlignment(.leading)
             }
             Spacer(minLength: 0)
             if stage != .waiting, stage != .done {

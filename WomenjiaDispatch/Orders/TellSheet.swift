@@ -71,7 +71,9 @@ struct TellRow: View {
     private var isTold: Bool { orders.allSatisfy { $0.hasTold(person.id) } }
 
     private var status: String {
+        let id = person.id
         if isTold { return "已经告诉过了" }
-        return orders.contains { $0.wasToldBefore(person.id) } ? "改过了，要重新发" : "还没告诉"
+        if orders.contains(where: { $0.wasToldBefore(id) && !$0.hasTold(id) }) { return "改过了，要重新发" }
+        return orders.contains(where: { $0.hasTold(id) }) ? "又多了新的单，还没告诉" : "还没告诉"
     }
 }

@@ -236,3 +236,14 @@ final class Agent {
         return nil
     }
 }
+
+#if DEBUG
+extension Agent {
+    /// 截图和测试用：不连网，当作 AI 已经听懂这句话、选好了指令
+    func pretend(_ spoken: String, _ name: String, _ arguments: [String: Any]) async {
+        lines.append(ChatLine(speaker: .boss, text: spoken))
+        let outcome = await perform(ToolCall(id: "demo", name: name, arguments: arguments))
+        say(outcome.forBoss ?? outcome.forAI)
+    }
+}
+#endif

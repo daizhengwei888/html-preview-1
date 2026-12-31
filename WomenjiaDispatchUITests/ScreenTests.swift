@@ -26,12 +26,25 @@ final class ScreenTests: XCTestCase {
     func testPages() {
         open()
         keep("01 主页", after: 9)
-        for (number, page) in ["展开", "派人", "发派单", "改时间", "收款", "新增", "账本", "人员", "设置", "路线", "打字"].enumerated() {
+        for (number, page) in ["展开", "派人", "发派单", "改时间", "收款", "新增", "账本", "人员", "设置", "路线", "打字", "请假"].enumerated() {
             open(page)
             keep(String(format: "%02d ", number + 2) + page, after: 5)
         }
         open("空的")
-        keep("13 第一次打开", after: 4)
+        keep("14 第一次打开", after: 4)
+    }
+
+    /// 说话：听着、回答、一路说“好”
+    func testTalking() {
+        open("听")
+        keep("40 正在听", after: 5)
+        open("回答")
+        let yes = app.buttons["好"].firstMatch
+        XCTAssertTrue(yes.waitForExistence(timeout: 20), "加好单要接着问派给谁")
+        keep("41 回答", after: 2)
+        yes.tap()
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS '现在发微信告诉'")).firstMatch.waitForExistence(timeout: 5))
+        keep("42 接着问", after: 1.5)
     }
 
     func testSizes() {

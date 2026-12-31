@@ -113,7 +113,7 @@ struct DeepSeekClient {
         return Self.reply(from: message)
     }
 
-    private static func reply(from message: [String: Any]) -> Reply {
+    static func reply(from message: [String: Any]) -> Reply {
         let text = (message["content"] as? String ?? "").trimmed
         let rawCalls = message["tool_calls"] as? [[String: Any]] ?? []
 

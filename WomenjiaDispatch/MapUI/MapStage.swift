@@ -58,7 +58,8 @@ private struct StaffStrip: View {
                 .padding(8)
             }
             .scrollIndicators(.hidden)
-            .floatingPanel(24)
+            .clipShape(.rect(cornerRadius: 36))
+            .floatingPanel(36)
         }
     }
 }
@@ -89,7 +90,8 @@ private struct StaffChip: View {
                 .lineLimit(1)
             }
             .padding(.leading, 8)
-            .padding(.trailing, 16)
+            .padding(.trailing, 18)
+            .padding(.vertical, 6)
             .frame(minHeight: 60)
             .background(isFocused ? Theme.blueFill : Theme.slip.opacity(0.75), in: .capsule)
             .contentShape(.capsule)

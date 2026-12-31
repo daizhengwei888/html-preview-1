@@ -78,7 +78,8 @@ struct MapPane: View {
     private var style: MapStyle {
         switch app.ui.look {
         case .plain:
-            return .standard(elevation: .flat, pointsOfInterest: .all, showsTraffic: app.ui.showsTraffic)
+            // 地图颜色放淡，图钉才跳得出来
+            return .standard(elevation: .flat, emphasis: .muted, pointsOfInterest: .all, showsTraffic: app.ui.showsTraffic)
         case .satellite:
             return .hybrid(elevation: .flat, pointsOfInterest: .all, showsTraffic: app.ui.showsTraffic)
         }

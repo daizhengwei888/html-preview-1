@@ -90,7 +90,7 @@ struct TimePicker: View {
 
             Text("几点到").font(.title3.weight(.semibold)).foregroundStyle(Theme.ink)
             HStack(spacing: 0) {
-                wheel(selection: hour, values: Array(6...21)) { "\($0) 点" }
+                wheel(selection: hour, values: Array(6...21)) { Self.hourName($0) }
                 wheel(selection: minute, values: [0, 15, 30, 45]) { $0 == 0 ? "整" : "\($0) 分" }
             }
             .frame(height: 170)
@@ -133,6 +133,12 @@ struct TimePicker: View {
         Binding { calendar.component(.minute, from: start) / 15 * 15 } set: { value in
             start = calendar.date(bySettingHour: hour.wrappedValue, minute: value, second: 0, of: start) ?? start
         }
+    }
+
+    /// 滚轮上写“下午 2 点”，不用在心里换算 14 点
+    private static func hourName(_ hour: Int) -> String {
+        let half = hour < 12 ? "上午" : hour == 12 ? "中午" : hour < 18 ? "下午" : "晚上"
+        return "\(half) \(hour > 12 ? hour - 12 : hour) 点"
     }
 
     private func wheel(selection: Binding<Int>, values: [Int], title: @escaping (Int) -> String) -> some View {

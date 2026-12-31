@@ -83,6 +83,7 @@ struct SettingsView: View {
                 .onChange(of: app.settings.speaksSlowly) { _, _ in app.reader.speak("以后就用这个速度念。") }
         }
         .font(.body.weight(.medium))
+        .foregroundStyle(Theme.ink)
         .tint(Theme.greenFill)
     }
 

@@ -254,6 +254,18 @@ final class Voice {
     }
 }
 
+#if DEBUG
+extension Voice {
+    /// 截图用：装作正在听
+    func pretend(hearing text: String) {
+        phase = .listening
+        heard = text
+        isAwake = true
+        meter.pretend(0.7)
+    }
+}
+#endif
+
 enum WakeWord {
     /// 找到名字，返回名字后面的话。按拼音比，听成“小佳”也认。没喊名字返回 nil。
     static func cut(_ name: String, from sentence: String) -> String? {

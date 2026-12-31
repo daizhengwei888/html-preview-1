@@ -149,13 +149,11 @@ private struct StaffForm: View {
                 .padding(20)
             }
             .scrollDismissesKeyboard(.interactively)
-            BigButton(title: "保存") {
+            BigButton(title: isBlank ? "先填名字" : "保存", isOff: isBlank) {
                 person.name = person.name.trimmed
                 app.store.save(person)
                 dismiss()
             }
-            .disabled(person.name.trimmed.isEmpty)
-            .opacity(person.name.trimmed.isEmpty ? 0.45 : 1)
             .padding(20)
             .background(Theme.slip)
         }
@@ -172,6 +170,7 @@ private struct StaffForm: View {
     }
 
     private var isNew: Bool { app.store.staff(person.id) == nil }
+    private var isBlank: Bool { person.name.trimmed.isEmpty }
 
     private var leaves: some View {
         Card(title: "请假") {
@@ -261,9 +260,7 @@ private struct CustomerForm: View {
                 .padding(20)
             }
             .scrollDismissesKeyboard(.interactively)
-            BigButton(title: "保存") { save() }
-                .disabled(person.name.trimmed.isEmpty)
-                .opacity(person.name.trimmed.isEmpty ? 0.45 : 1)
+            BigButton(title: isBlank ? "先填称呼" : "保存", isOff: isBlank) { save() }
                 .padding(20)
                 .background(Theme.slip)
         }
@@ -280,6 +277,7 @@ private struct CustomerForm: View {
     }
 
     private var saved: Customer? { app.store.customer(person.id) }
+    private var isBlank: Bool { person.name.trimmed.isEmpty }
 
     private var history: [Order] {
         app.store.data.orders.filter { $0.isLive && $0.customerID == person.id }.sorted(by: Checkup.earlier)

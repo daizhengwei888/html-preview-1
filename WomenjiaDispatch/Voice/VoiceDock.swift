@@ -324,7 +324,7 @@ private struct TypingBar: View {
                 }
                 .padding(.horizontal, 18)
                 .padding(.vertical, 14)
-                .background(Theme.slip, in: .rect(cornerRadius: 18))
+                .background(Theme.press, in: .rect(cornerRadius: 18))
             HStack(spacing: 12) {
                 Button("收起", action: close)
                     .font(.body.weight(.semibold))
@@ -343,13 +343,11 @@ private struct TypingBar: View {
                     .foregroundStyle(Theme.soft)
                     .lineLimit(2)
                 Spacer(minLength: 0)
-                BigButton(title: "发送", icon: "arrow.up", fills: false, action: send)
-                    .disabled(typed.trimmed.isEmpty)
-                    .opacity(typed.trimmed.isEmpty ? 0.45 : 1)
+                BigButton(title: "发送", icon: "arrow.up", fills: false, isOff: typed.trimmed.isEmpty, action: send)
             }
         }
         .padding(14)
-        .floatingPanel(28)
+        .solidPanel(28)
         .onAppear { isFocused = true }
         .onChange(of: isFocused) { _, focused in
             if !focused, typed.trimmed.isEmpty { close() }

@@ -21,46 +21,53 @@ private struct DayHeader: View {
     @Environment(AppModel.self) private var app
 
     var body: some View {
-        HStack(alignment: .center, spacing: 12) {
-            VStack(alignment: .leading, spacing: 2) {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(alignment: .center, spacing: 12) {
                 Text(verbatim: Fmt.dayName(app.ui.day, now: app.ui.now))
                     .font(.largeTitle.weight(.bold))
                     .foregroundStyle(Theme.ink)
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
-                Text(verbatim: summary)
-                    .font(.body)
-                    .foregroundStyle(Theme.soft)
-                    .contentTransition(.numericText())
+                Spacer(minLength: 0)
+                readButton
             }
-            .animation(Motion.paper, value: summary)
-            Spacer(minLength: 0)
-            Button { app.readDayAloud() } label: {
-                HStack(spacing: 8) {
-                    Image(systemName: app.reader.isSpeaking ? "stop.fill" : "speaker.wave.2.fill")
-                        .contentTransition(.symbolEffect(.replace))
-                    Text(app.reader.isSpeaking ? "停" : "念给我听")
-                }
-                .font(.body.weight(.semibold))
-                .foregroundStyle(Theme.blue)
-                .padding(.horizontal, 16)
-                .frame(minHeight: 52)
-                .background(Theme.press, in: .capsule)
-            }
-            .buttonStyle(PressStyle())
+            Text(verbatim: summary)
+                .font(.body)
+                .foregroundStyle(Theme.soft)
+                .contentTransition(.numericText())
+                .animation(Motion.paper, value: summary)
         }
         .padding(.horizontal, 18)
         .padding(.top, 14)
         .padding(.bottom, 10)
     }
 
+    private var readButton: some View {
+        Button { app.readDayAloud() } label: {
+            HStack(spacing: 8) {
+                Image(systemName: app.reader.isSpeaking ? "stop.fill" : "speaker.wave.2.fill")
+                    .contentTransition(.symbolEffect(.replace))
+                Text(app.reader.isSpeaking ? "停" : "念给我听")
+            }
+            .font(.body.weight(.semibold))
+            .foregroundStyle(Theme.blue)
+            .lineLimit(1)
+            .padding(.horizontal, 16)
+            .frame(minHeight: 52)
+            .background(Theme.press, in: .capsule)
+        }
+        .buttonStyle(PressStyle())
+        .fixedSize()
+    }
+
     private var summary: String {
-        let live = app.store.orders(on: app.ui.day).filter { $0.state != .cancelled }
-        guard !live.isEmpty else { return "没有单子" }
+        let live = app.shownOrders.filter { $0.state != .cancelled }
+        let who = app.ui.focusStaffID.flatMap { app.store.staff($0) }.map { $0.name + " " } ?? ""
+        guard !live.isEmpty else { return who + "没有单子" }
         let waiting = live.filter { $0.stage(at: app.ui.now) == .waiting }.count
         let left = live.filter { $0.state == .open }.count
-        if left == 0 { return "\(live.count) 单都做完了" }
-        return "\(live.count) 单" + (waiting > 0 ? "，\(waiting) 单还没派人" : "，都派好了")
+        if left == 0 { return who + "\(live.count) 单都做完了" }
+        return who + "\(live.count) 单" + (waiting > 0 ? "，\(waiting) 单还没派人" : "，都派好了")
     }
 }
 
@@ -166,7 +173,7 @@ private struct SlipList: View {
                 Task {
                     // 换了一天时，等新的一页排好再滚过去
                     try? await Task.sleep(for: .milliseconds(80))
-                    withAnimation(Motion.paper) { reader.scrollTo(id, anchor: UnitPoint(x: 0.5, y: 0.1)) }
+                    withAnimation(Motion.paper) { reader.scrollTo(id, anchor: .top) }
                 }
             }
         }
@@ -175,12 +182,13 @@ private struct SlipList: View {
     }
 
     private var slips: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: 6) {
             notices
             if let person = focused { focusBar(person) }
             if open.isEmpty && closed.isEmpty { EmptyDay() }
             ForEach(open) { order in
                 SlipView(order: order, isOpen: app.ui.selectedOrderID == order.id)
+                    .padding(.top, 8)
                     .id(order.id)
                     .transition(.paper)
             }
@@ -232,7 +240,7 @@ private struct SlipList: View {
     }
 
     private var closedGroup: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: 6) {
             Button {
                 withAnimation(Motion.paper) { showsClosed.toggle() }
             } label: {
@@ -252,6 +260,7 @@ private struct SlipList: View {
             if showsClosed {
                 ForEach(closed) { order in
                     SlipView(order: order, isOpen: app.ui.selectedOrderID == order.id)
+                        .padding(.top, 8)
                         .id(order.id)
                         .transition(.opacity)
                 }
@@ -306,13 +315,13 @@ private struct FirstSteps: View {
         Text("开始用之前，先设好三样")
             .font(.title3.weight(.semibold))
             .foregroundStyle(Theme.ink)
-        step(1, "录入员工", isDone: !app.store.data.staff.isEmpty) { app.ui.sheet = .people }
-        step(2, "让助手能听懂话", isDone: app.settings.hasKey) { app.ui.sheet = .settings }
-        step(3, "打开提醒", isDone: app.reminders.isOn) { Task { await app.reminders.ask() } }
+        step(1, "录入员工", "去录入", isDone: !app.store.data.staff.isEmpty) { app.ui.sheet = .people }
+        step(2, "让助手能听懂话", "去设置", isDone: app.settings.hasKey) { app.ui.sheet = .settings }
+        step(3, "到点会提醒", "打开", isDone: app.reminders.isOn) { Task { await app.reminders.ask() } }
         BigButton(title: "先用假单子练一练", icon: "hand.tap", look: .soft) { app.loadSample() }
     }
 
-    private func step(_ number: Int, _ title: String, isDone: Bool, action: @escaping () -> Void) -> some View {
+    private func step(_ number: Int, _ title: String, _ todo: String, isDone: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(spacing: 14) {
                 Image(systemName: isDone ? "checkmark.circle.fill" : "\(number).circle.fill")
@@ -323,7 +332,7 @@ private struct FirstSteps: View {
                     .font(.body.weight(.medium))
                     .foregroundStyle(Theme.ink)
                 Spacer()
-                if !isDone { Text("去设置").font(.body).foregroundStyle(Theme.blue) }
+                if !isDone { Text(verbatim: todo).font(.body.weight(.semibold)).foregroundStyle(Theme.blue) }
             }
             .frame(minHeight: 56)
             .contentShape(.rect)

@@ -113,16 +113,18 @@ struct Perforation: Shape {
 extension View {
     /// 浮在地图上的玻璃面板。全 App 只在这里用到玻璃效果
     func floatingPanel(_ radius: CGFloat = 22) -> some View {
-        glassEffect(.regular, in: .rect(cornerRadius: radius))
+        // 掺一点白，压在花花绿绿的地图上字也清楚
+        glassEffect(.regular.tint(Theme.slip.opacity(0.62)), in: .rect(cornerRadius: radius))
     }
 
     /// 浮在地图上、要长时间看清文字的卡片
     func solidPanel(_ radius: CGFloat = 22) -> some View {
-        background(Theme.slip, in: .rect(cornerRadius: radius))
-            .overlay {
-                RoundedRectangle(cornerRadius: radius, style: .continuous)
-                    .stroke(Theme.line, lineWidth: 1)
-            }
-            .shadow(color: Color(uiColor: UIColor(hex: 0x14243A)).opacity(0.16), radius: 16, y: 6)
+        // 影子只给底板，里面的按钮不带影子
+        background {
+            RoundedRectangle(cornerRadius: radius, style: .continuous)
+                .fill(Theme.slip)
+                .stroke(Theme.line, lineWidth: 1)
+                .shadow(color: Color(uiColor: UIColor(hex: 0x14243A)).opacity(0.18), radius: 16, y: 6)
+        }
     }
 }

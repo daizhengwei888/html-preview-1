@@ -227,7 +227,123 @@ final class DispatchTests: XCTestCase {
         XCTAssertLessThanOrEqual(list.count, ReminderPlan.most)
     }
 
+    // MARK: 助手
+
+    /// 明天这个钟点，写成 AI 会传来的样子
+    private func tomorrow(_ clock: String) -> String { Fmt.machineDay(Date().addingTimeInterval(86_400)) + " " + clock }
+
+    private func makeApp(_ names: String...) -> AppModel {
+        let app = AppModel(store: makeStore())
+        for name in names { app.store.save(Staff(name: name)) }
+        app.store.save(Customer(name: "张女士", phone: "13912345678", place: Place(text: "丹溪路", room: "1 栋", latitude: 29.1, longitude: 119.64)))
+        return app
+    }
+
+    /// 老板一路说“好”：加单、派人、发微信
+    func testSayYesAllTheWay() async throws {
+        let app = makeApp("李阿姨")
+        await app.agent.pretend("明天下午两点给张女士加一单", "add_order", ["customer": "张女士", "start": tomorrow("14:00")])
+        let order = try XCTUnwrap(app.store.data.orders.first)
+        XCTAssertEqual(order.place.text, "丹溪路")
+        XCTAssertEqual(order.phone, "13912345678")
+        XCTAssertEqual(order.price, 120)
+        XCTAssertEqual(app.agent.pending.map(\.title), ["派给李阿姨"])
+        await app.agent.submit("好的")
+        XCTAssertEqual(app.store.order(order.id)?.staffIDs, app.store.activeStaff.map(\.id))
+        XCTAssertEqual(app.agent.pending.map(\.title), ["现在发微信告诉李阿姨"])
+        await app.agent.submit("不用了")
+        XCTAssertTrue(app.agent.pending.isEmpty)
+        XCTAssertEqual(app.store.order(order.id)?.told, [:])
+        XCTAssertEqual(app.store.data.log.last?.by, "助手")
+    }
+
+    func testClashIsSaidOutLoud() async throws {
+        let app = makeApp("李阿姨", "王姐")
+        let li = app.store.activeStaff[0].id
+        var busy = order(tomorrow("13:00"), customer: "王先生", place: "江北", staff: [li])
+        busy.no = 0
+        app.store.add(busy)
+        await app.agent.pretend("明天两点给张女士加一单，派给李阿姨", "add_order", [
+            "customer": "张女士", "start": tomorrow("14:00"), "staff": ["李阿姨"],
+        ])
+        XCTAssertTrue(try XCTUnwrap(app.agent.pending.first).warning.contains("江北"))
+        XCTAssertTrue(app.store.data.orders.last!.staffIDs.isEmpty, "没点头之前不能真的派")
+    }
+
+    /// AI 不能自己提、自己同意
+    func testAssistantCannotAgreeWithItself() async {
+        let app = makeApp("李阿姨")
+        await app.agent.pretend("加一单", "add_order", ["customer": "张女士", "start": tomorrow("14:00")])
+        await app.agent.pretend("", "answer_pending", ["agree": true])
+        XCTAssertEqual(app.agent.pending.count, 1)
+        XCTAssertTrue(app.store.data.orders[0].staffIDs.isEmpty)
+    }
+
+    func testDuplicateNeedsAYes() async {
+        let app = makeApp("李阿姨")
+        let words: [String: Any] = ["customer": "张女士", "start": tomorrow("14:00")]
+        await app.agent.pretend("加一单", "add_order", words)
+        app.agent.rejectAll()
+        await app.agent.pretend("加一单", "add_order", words)
+        XCTAssertEqual(app.store.data.orders.count, 1, "说重了，先问一句")
+        await app.agent.submit("可以")
+        XCTAssertEqual(app.store.data.orders.count, 2)
+    }
+
+    func testEditKeepsOtherChanges() async {
+        let app = makeApp("李阿姨")
+        let li = app.store.activeStaff[0].id
+        let saved = app.store.add(order(tomorrow("09:00")))
+        await app.agent.pretend("改到十点", "edit_order", ["order_no": saved.no, "start": tomorrow("10:00")])
+        app.store.assign(saved.id, to: [li])
+        await app.agent.submit("好")
+        XCTAssertEqual(app.store.order(saved.id)?.staffIDs, [li], "等确认时手动派的人，不能被盖掉")
+        XCTAssertEqual(app.store.order(saved.id).map { Fmt.clock($0.start) }, "10:00")
+    }
+
+    /// 清单上写了的每一条，都真的做得了
+    func testEveryToolIsHandled() async {
+        let app = makeApp("李阿姨")
+        let tools = AgentTools.all(services: app.store.activeServices.map(\.name))
+        XCTAssertTrue(JSONSerialization.isValidJSONObject(tools))
+        for tool in tools {
+            let name = (tool["function"] as? [String: Any])?["name"] as? String ?? ""
+            let outcome = await app.agent.perform(ToolCall(id: "1", name: name, arguments: [:]))
+            XCTAssertFalse(outcome.forAI.contains("这个工具"), name)
+        }
+    }
+
+    func testBriefingLeavesOutPhones() {
+        let app = makeApp("李阿姨")
+        app.store.add(order(tomorrow("09:00")))
+        let words = Briefing.make(app.store, app.ui, [], [])
+        XCTAssertTrue(words.contains("李阿姨"))
+        XCTAssertFalse(words.contains("13912345678"), "客户电话不发给 AI")
+    }
+
+    func testReplyFromDeepSeek() {
+        let message: [String: Any] = [
+            "role": "assistant", "content": NSNull(), "reasoning_content": "想了想",
+            "tool_calls": [["id": "a", "type": "function", "function": ["name": "undo", "arguments": "{\"order_no\": \"7\"}"]]],
+        ]
+        let reply = DeepSeekClient.reply(from: message)
+        XCTAssertEqual(reply.calls.first?.name, "undo")
+        XCTAssertEqual(reply.calls.first.map { Args(raw: $0.arguments).whole("order_no") }, 7)
+        XCTAssertEqual(reply.message["reasoning_content"] as? String, "想了想")
+    }
+
     // MARK: 数据文件
+
+    func testReopenAfterFlush() throws {
+        let folder = URL.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let store = Store(folder: folder)
+        store.add(order("2027-01-04 14:00"))
+        store.flush()
+        XCTAssertEqual(Store(folder: folder).data.orders.count, 1)
+        let backups = try FileManager.default.contentsOfDirectory(atPath: folder.appending(path: "每日备份").path(percentEncoded: false))
+        XCTAssertEqual(backups.count, 1)
+    }
 
     func testOldFileStillOpens() throws {
         let old = """
