@@ -4,6 +4,7 @@ import Observation
 struct ChatLine: Identifiable, Equatable {
     enum Speaker { case boss, agent }
     let id = UUID()
+    let date = Date()
     let speaker: Speaker
     let text: String
 }
@@ -68,19 +69,36 @@ final class Agent {
     // MARK: 收话
 
     func submit(_ spoken: String) async {
+        guard let text = receive(spoken) else { return }
+        await workThrough(text)
+    }
+
+    /// 麦克风和打字用这个。话一到，当场就摆上去、亮起“在想”，中间不会空一下
+    func take(_ spoken: String) {
+        guard let text = receive(spoken) else { return }
+        Task { await workThrough(text) }
+    }
+
+    /// 收下一句话。当场能办的（“好”“不要”、排队）办掉，要问 AI 的返回来
+    private func receive(_ spoken: String) -> String? {
         let text = spoken.trimmed
-        guard !text.isEmpty else { return }
+        guard !text.isEmpty else { return nil }
         lines.append(ChatLine(speaker: .boss, text: text))
         if lines.count > 80 { lines.removeFirst(lines.count - 80) }
 
         if !pending.isEmpty, let isYes = Self.yesOrNo(text) {
             if isYes { confirm(pending) } else { rejectAll() }
-            return
+            return nil
         }
         guard !isBusy else {
             waitingLine.append(text)
-            return
+            return nil
         }
+        isBusy = settings.hasKey
+        return text
+    }
+
+    private func workThrough(_ text: String) async {
         await answer(text)
         while !waitingLine.isEmpty {
             await answer(waitingLine.removeFirst())
@@ -240,8 +258,11 @@ final class Agent {
 #if DEBUG
 extension Agent {
     /// 截图和测试用：不连网，当作 AI 已经听懂这句话、选好了指令
-    func pretend(_ spoken: String, _ name: String, _ arguments: [String: Any]) async {
+    func pretend(_ spoken: String, _ name: String, _ arguments: [String: Any], thinkingFor time: Duration = .zero) async {
         lines.append(ChatLine(speaker: .boss, text: spoken))
+        isBusy = true
+        defer { isBusy = false }
+        if time > .zero { try? await Task.sleep(for: time) }
         let outcome = await perform(ToolCall(id: "demo", name: name, arguments: arguments))
         say(outcome.forBoss ?? outcome.forAI)
     }

@@ -57,11 +57,11 @@ enum Demo {
 
     private static let words = "明天下午两点，给张女士加一单保洁，在金华站"
 
-    private static func add(_ app: AppModel) async {
+    private static func add(_ app: AppModel, thinkingFor time: Duration = .zero) async {
         let tomorrow = Calendar.china.date(byAdding: .day, value: 1, to: Date()) ?? Date()
         await app.agent.pretend(words, "add_order", [
             "customer": "张女士", "address": "金华站", "start": Fmt.machineDay(tomorrow) + " 14:00",
-        ])
+        ], thinkingFor: time)
     }
 
     /// 录像用：按麦克风时，照着一句现成的话演一遍，不真的录音，也不连网
@@ -73,7 +73,7 @@ enum Demo {
             }
             try? await Task.sleep(for: .milliseconds(700))
             app.voice.pretendDone()
-            await add(app)
+            await add(app, thinkingFor: .seconds(1.2))
         }
     }
 }

@@ -157,8 +157,8 @@ private struct SoundRings: View {
 /// 三样合在一张卡上：上面是话，下面是“好”和“不要”
 private struct TalkCard: View {
     @Environment(AppModel.self) private var app
-    /// 最后一句放久了就收起来，把地图让出来
-    @State private var isOld = true
+    /// 回答过了 20 秒就收起来，把地图让出来。这里记的是已经收起来的那句
+    @State private var stale: UUID?
     @State private var example = 0
 
     private let examples = [
@@ -172,13 +172,19 @@ private struct TalkCard: View {
 
     var body: some View {
         let steps = Array(app.agent.pending.prefix(3))
+        let words = self.words
         VStack(spacing: 0) {
             if words != nil || !steps.isEmpty {
                 VStack(alignment: .leading, spacing: 14) {
-                    if let words { line(words) }
+                    if let words {
+                        line(words)
+                            .id(words.kind)
+                            .transition(.swap)
+                    }
                     ForEach(steps) { step in
                         // 刚刚的回答里已经问过了，就不用把题目再写一遍
                         question(step, isAsked: steps.count == 1 && words?.isReply == true)
+                            .transition(.swap)
                     }
                     if steps.count > 1 {
                         BigButton(title: "这 \(steps.count) 件都可以", look: .soft) { app.agent.confirm(steps) }
@@ -186,63 +192,81 @@ private struct TalkCard: View {
                 }
                 .padding(.horizontal, 20)
                 .padding(.vertical, 16)
+                .clipShape(.rect(cornerRadius: 26))
                 .solidPanel(26)
+                // 卡片长高的时候，里面的字跟着卡片走，不会先跳到外面去
+                .geometryGroup()
                 .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
-        .animation(Motion.paper, value: words == nil)
-        .animation(Motion.paper, value: app.agent.isBusy)
+        .animation(Motion.paper, value: words?.kind)
         .animation(Motion.paper, value: steps.map(\.id))
         .onChange(of: app.voice.isOn) { _, isOn in
             if isOn { example = (example + 1) % examples.count }
         }
         .task(id: app.agent.lines.last?.id) {
-            guard app.agent.lines.last != nil else { return }
-            isOld = false
-            try? await Task.sleep(for: .seconds(20))
-            if !Task.isCancelled { isOld = true }
+            guard let line = app.agent.lines.last else { return }
+            let left = 20 - Date().timeIntervalSince(line.date)
+            if left > 0 { try? await Task.sleep(for: .seconds(left)) }
+            if !Task.isCancelled { stale = line.id }
         }
     }
 
     // MARK: 话
 
-    private struct Words: Equatable {
+    private struct Words {
+        /// 换了一种，就淡出旧的、淡入新的。同一种只是字在变，位置不动
+        enum Kind: Hashable {
+            /// 老板正在说的、和刚说完在等回答的，是同一句，留在原地
+            case mine
+            case reply(UUID)
+            case notice
+            case hint
+        }
+
+        let kind: Kind
         let text: String
         var ink = Theme.ink
-        var isBig = false
-        var isReply = false
+        var isThinking = false
+
+        var isReply: Bool { if case .reply = kind { return true } else { return false } }
     }
 
     private var words: Words? {
         if app.voice.phase == .listening, !app.voice.heard.isEmpty {
-            return Words(text: app.voice.heard, isBig: true)
+            return Words(kind: .mine, text: app.voice.heard)
         }
         if app.agent.isBusy, let said = app.agent.lines.last(where: { $0.speaker == .boss }) {
-            return Words(text: said.text, ink: Theme.soft)
+            return Words(kind: .mine, text: said.text, ink: Theme.soft, isThinking: true)
         }
-        if case .failed(let message) = app.voice.phase { return Words(text: message, ink: Theme.redText) }
-        if case .preparing(let message) = app.voice.phase { return Words(text: message, ink: Theme.soft) }
+        if case .failed(let message) = app.voice.phase { return Words(kind: .notice, text: message, ink: Theme.redText) }
+        if case .preparing(let message) = app.voice.phase { return Words(kind: .notice, text: message, ink: Theme.soft) }
         if !app.voice.ignored.isEmpty {
-            return Words(text: "听到了，但没喊“\(app.settings.wakeWord)”，就没动。", ink: Theme.soft)
+            return Words(kind: .notice, text: "听到了，但没喊“\(app.settings.wakeWord)”，就没动。", ink: Theme.soft)
         }
-        if !isOld, let line = app.agent.lines.last, line.speaker == .agent {
-            return Words(text: line.text, isReply: true)
+        if let line = app.agent.lines.last, line.speaker == .agent, line.id != stale {
+            return Words(kind: .reply(line.id), text: line.text)
         }
         if app.voice.phase == .listening, app.agent.pending.isEmpty {
-            return Words(text: examples[example], ink: Theme.soft)
+            return Words(kind: .hint, text: examples[example], ink: Theme.soft)
         }
         return nil
     }
 
     private func line(_ words: Words) -> some View {
         HStack(alignment: .center, spacing: 14) {
-            if app.agent.isBusy { ThinkingDots() }
             Text(verbatim: words.text)
-                .font(words.isBig ? .title2.weight(.semibold) : .title3.weight(.medium))
+                .font(words.kind == .mine ? .title2.weight(.semibold) : .title3.weight(.medium))
                 .foregroundStyle(words.ink)
                 .multilineTextAlignment(.leading)
                 .lineLimit(6)
                 .frame(maxWidth: .infinity, alignment: .leading)
+            if words.kind == .mine {
+                // 三个点的地方一开始就留好，开始想的时候字不会挪
+                ThinkingDots(isActive: words.isThinking)
+                    .opacity(words.isThinking ? 1 : 0)
+                    .animation(Motion.tap, value: words.isThinking)
+            }
             if words.isReply {
                 Button { app.reader.speak(words.text) } label: {
                     LabeledIcon(icon: "speaker.wave.2.fill", title: "再念")
@@ -283,8 +307,10 @@ private struct TalkCard: View {
 
 /// 三个点轮流跳，表示在想
 private struct ThinkingDots: View {
+    let isActive: Bool
+
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1 / 30, paused: Motion.isReduced)) { timeline in
+        TimelineView(.animation(minimumInterval: 1 / 30, paused: !isActive || Motion.isReduced)) { timeline in
             HStack(spacing: 7) {
                 ForEach(0..<3, id: \.self) { index in
                     let lift = max(0, sin(timeline.date.timeIntervalSinceReferenceDate * 5 - Double(index) * 0.8))
@@ -297,6 +323,7 @@ private struct ThinkingDots: View {
             }
         }
         .accessibilityLabel("正在想")
+        .accessibilityHidden(!isActive)
     }
 }
 
@@ -366,7 +393,7 @@ private struct TypingBar: View {
         typed = ""
         isPasted = false
         close()
-        Task { await app.agent.submit(words) }
+        app.agent.take(words)
     }
 }
 

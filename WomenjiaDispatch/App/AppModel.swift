@@ -60,10 +60,7 @@ final class AppModel {
         self.agent = agent
         reminders = Reminders()
 
-        voice.onCommand = { [weak agent] text in
-            guard let agent else { return }
-            Task { await agent.submit(text) }
-        }
+        voice.onCommand = { [weak agent] text in agent?.take(text) }
         agent.onReply = { [weak voice] text in voice?.answer(text) }
         agent.hands = self
         store.onChange = { [weak self] in self?.dataChanged() }

@@ -25,6 +25,8 @@ struct SlipView: View {
             SlipShape(stub: stub, foot: isOpen ? 0 : 6)
                 .stroke(isOpen ? Theme.blue : Theme.line, lineWidth: isOpen ? 2.5 : 1.2)
         }
+        // 上面的单子收起来时，这张连同里面的字一起往上走
+        .geometryGroup()
         .animation(Motion.paper, value: stage)
     }
 

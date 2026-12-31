@@ -51,6 +51,14 @@ extension AnyTransition {
         )
     }
 
+    /// 同一个地方换一段内容：旧的很快淡掉，新的再出来，两段字不会叠在一起
+    @MainActor static var swap: AnyTransition {
+        .asymmetric(
+            insertion: .opacity.animation(.easeOut(duration: 0.22).delay(0.1)),
+            removal: .opacity.animation(.easeOut(duration: 0.1))
+        )
+    }
+
     @MainActor static var stamp: AnyTransition {
         .modifier(active: StampIn(isAway: true), identity: StampIn(isAway: false))
     }
