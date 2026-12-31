@@ -1,0 +1,51 @@
+#if DEBUG
+import Foundation
+
+/// 截图和测试用：带 -demo 启动时，数据放在临时文件夹，碰不到真的单子。
+///   -demo -page 派人     打开某个页面
+///   -demo -size 特大     换字号
+@MainActor
+enum Demo {
+    static var isOn: Bool { CommandLine.arguments.contains("-demo") }
+
+    static func folder() -> URL {
+        let folder = URL.temporaryDirectory.appending(path: "demo-\(UUID().uuidString)", directoryHint: .isDirectory)
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        return folder
+    }
+
+    private static func value(after key: String) -> String? {
+        let words = CommandLine.arguments
+        guard let index = words.firstIndex(of: key), words.indices.contains(index + 1) else { return nil }
+        return words[index + 1]
+    }
+
+    static func begin(_ app: AppModel) {
+        guard isOn else { return }
+        if let size = value(after: "-size").flatMap(TextSize.init(rawValue:)) { app.settings.textSize = size }
+        if app.store.data.orders.isEmpty, value(after: "-page") != "空的" {
+            var data = SampleData.make(now: Date())
+            data.isSample = false
+            app.store.replaceAll(with: data, label: "截图用的单子")
+        }
+        let orders = app.store.orders(on: app.ui.day)
+        app.ui.fit(orders)
+        guard let first = orders.first, let staff = app.store.activeStaff.first else { return }
+        let waiting = orders.first { $0.staffIDs.isEmpty } ?? first
+        switch value(after: "-page") {
+        case "展开": app.ui.reveal(orders.first { $0.state == .open } ?? first, meters: 4000)
+        case "派人": app.ui.sheet = .assign(waiting.id)
+        case "发派单": app.ui.sheet = .tell
+        case "改时间": app.ui.sheet = .changeTime(waiting.id)
+        case "收款": app.ui.sheet = .pay(first.id)
+        case "新增": app.ui.sheet = .newOrder
+        case "账本": app.ui.sheet = .ledger
+        case "人员": app.ui.sheet = .people
+        case "设置": app.ui.sheet = .settings
+        case "路线": app.focus(staff.id)
+        case "打字": app.ui.isTyping = true
+        default: break
+        }
+    }
+}
+#endif
