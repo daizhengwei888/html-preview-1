@@ -329,7 +329,7 @@ private struct FirstSteps: View {
         // Key 放第一步，拍本子录员工也要用它
         step(1, "让助手能听懂话", "去设置", isDone: app.settings.hasKey) { app.ui.sheet = .family }
         step(2, "录入员工", "去录入", isDone: !app.store.data.staff.isEmpty) { app.ui.sheet = .people }
-        step(3, "到点会提醒", "打开", isDone: app.reminders.isOn) { Task { await app.reminders.ask() } }
+        step(3, "到点会提醒", "打开", isDone: app.reminders.isOn) { app.turnOnReminders() }
         step(4, "单子多存一份", "去选", isDone: app.settings.hasCloudFolder) { app.ui.sheet = .family }
         // 录过员工就不露了，免得假单子把真名单盖掉
         if app.store.data.staff.isEmpty {

@@ -105,7 +105,7 @@ struct SettingsView: View {
                     if app.reminders.isRefused {
                         if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
                     } else {
-                        Task { await app.reminders.ask() }
+                        app.turnOnReminders()
                     }
                 }
             }

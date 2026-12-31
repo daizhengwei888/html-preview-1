@@ -63,8 +63,34 @@ jobs:
             -only-testing:WomenjiaDispatchUITests -resultBundlePath screens.xcresult > screens.log 2>&1 && ok=1 || ok=0
           grep -E "Test Case.*(passed|failed)|error:|measured|Executed" screens.log | sed "s|$PWD/||g" | cut -c1-700 | head -60
           [ "$ok" = 1 ]
-      - name: 录一段像
+      - name: 把截图放回这个临时分支
         if: always()
+        run: |
+          xcrun xcresulttool export attachments --path screens.xcresult --output-path raw
+          python3 .github/name_shots.py raw shots
+          .github/put_back.sh shots 截图
+  story:
+    name: 录一段像
+    runs-on: xcode-27
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 .github/pick_ipad.py >> "$GITHUB_ENV"
+      - name: 编译
+        run: |
+          xcodebuild build-for-testing -project WomenjiaDispatch.xcodeproj -scheme WomenjiaDispatch \
+            -destination "platform=iOS Simulator,id=$DEVICE" -derivedDataPath build $FLAGS > build.log 2>&1 \
+            || { grep -E "error:" build.log | sort -u | head -50; exit 1; }
+      - name: 模拟器设成中文、国内时间，等它完全开好
+        run: |
+          sudo systemsetup -settimezone Asia/Shanghai > /dev/null 2>&1 || true
+          date
+          xcrun simctl bootstatus "$DEVICE" -b > /dev/null
+          xcrun simctl spawn "$DEVICE" defaults write -g AppleLanguages -array zh-Hans-CN en
+          xcrun simctl spawn "$DEVICE" defaults write -g AppleLocale -string zh_CN
+          xcrun simctl shutdown "$DEVICE"
+          xcrun simctl bootstatus "$DEVICE" -b | tail -1
+      - name: 录一段像
         run: |
           xcrun simctl io "$DEVICE" recordVideo --codec h264 --force story.mov & recorder=$!
           sleep 2
@@ -74,12 +100,6 @@ jobs:
           kill -INT $recorder; wait $recorder || true
           grep -E "Test Case.*(passed|failed|skipped)|error:" story.log | cut -c1-300 | head
           ls -la story.mov
-      - name: 把截图放回这个临时分支
-        if: always()
-        run: |
-          xcrun xcresulttool export attachments --path screens.xcresult --output-path raw
-          python3 .github/name_shots.py raw shots
-          [ -f story.mov ] && cp story.mov shots/ || true
-          [ "$GITHUB_REF_NAME" = ipad-build ] || exit 0
-          git config user.name Claude; git config user.email noreply@anthropic.com
-          git add -f shots && git commit -qm "截图" && git push -q origin HEAD:ipad-build
+          # GitHub 一个文件最多 100 MB，切成小块放
+          mkdir -p film && split -b 40m story.mov film/story.mov.
+          .github/put_back.sh film 录像

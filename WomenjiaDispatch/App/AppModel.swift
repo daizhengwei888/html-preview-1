@@ -78,12 +78,25 @@ final class AppModel {
         SpokenVoice.warmUp()
         store.refreshDaily()
         refreshIssues()
-        await reminders.refresh()
-        reminders.plan(store.data, expiry: Expiry.date)
+        await refreshReminders()
         while !Task.isCancelled {
             try? await Task.sleep(for: .seconds(20))
             if ui.tick() { store.refreshDaily() }
             refreshIssues()
+        }
+    }
+
+    /// 在系统设置里开关过提醒，回来要重新排一遍
+    private func refreshReminders() async {
+        await reminders.refresh()
+        reminders.plan(store.data, expiry: Expiry.date)
+    }
+
+    /// 点“打开提醒”。允许以后，已经录好的单子马上排上
+    func turnOnReminders() {
+        Task {
+            await reminders.ask()
+            reminders.plan(store.data, expiry: Expiry.date)
         }
     }
 
@@ -111,7 +124,7 @@ final class AppModel {
         case .active:
             if ui.tick() { store.refreshDaily() }
             refreshIssues()
-            Task { await reminders.refresh() }
+            Task { await refreshReminders() }
             if resumesMicrophone {
                 resumesMicrophone = false
                 startMicrophone()
